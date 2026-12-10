@@ -58,7 +58,9 @@ public interface WaterFlowMapper {
             "    SELECT COALESCE(f0.stcd, f0.site) AS skey, f0.tm " +
             "    FROM \"qixiao-apaas\".\"t_auto_hltgq_water_wt_nfo\" f0 " +
             "    LEFT JOIN \"qixiao-apaas\".\"t_auto_hltgq_5nw74_vnqqef\" s0 ON f0.site = s0.id " +
+            "    <if test='canalIds != null and canalIds.size() > 0'>" +
             "    LEFT JOIN \"qixiao-apaas\".\"t_auto_hltgq_5nw74_vnqqef\" s20 ON s0.id IS NULL AND s20.iofhpi = f0.stcd " +
+            "    </if>" +
             "    WHERE 1=1 " +
             "    <if test='stcds == null or stcds.size() == 0'>" +
             "    AND s0.epjutj LIKE '%#3#%' " +
