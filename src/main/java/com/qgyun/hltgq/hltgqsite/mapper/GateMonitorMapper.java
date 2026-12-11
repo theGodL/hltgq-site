@@ -113,9 +113,14 @@ public interface GateMonitorMapper extends BaseMapper<GateMonitor> {
     /**
      * 各闸孔最新一条数据（按站点 + 闸孔分组，取最新 TM）
      * <p>site 为空（全站模式）时仅返回监测类型含闸门 #4# 的站点。
-     * <p>取数结构：m 子查询按 (site, gate_no) GROUP BY 求 MAX(tm) 取各闸孔最新时刻
-     * （聚合走 (site, gate_no, tm) 索引流式完成，避免对全量明细行做 DISTINCT ON 排序），
-     * 再按 (site, gate_no, tm) 关联回闸门表取整行；最外层 DISTINCT ON (site, gate_no) 兜底去重。
+     * <p>取数结构：老系统数据导入后 gate 表放大至 140 万+ 行，原 m 子查询按 (site, gate_no)
+     * GROUP BY 求 MAX(tm) 需全表扫描聚合（整条 SQL ≈1.9s）；改为递归 CTE skip-scan——
+     * grp 沿 (site, gate_no, tm DESC) 索引逐组枚举 (site, gate_no) 组合，mx 再按组点查
+     * MAX(tm)（全站 70 余组，毫秒级），再按 (site, gate_no, tm) 关联回闸门表取整行；
+     * 最外层 DISTINCT ON (site, gate_no) 兜底去重。
+     * site/时间窗条件同时出现在 grp 枚举与 mx 点查两处，保证"窗口内无行的孔自然消失"
+     * 与 GROUP BY 语义一致；canalIds 是站点级过滤，与每孔取 MAX(tm) 可交换，
+     * 放在外层 WHERE（s.ywvyds IN）即可，避免 IN 子查询拖慢递归枚举。
      * <p>性能注意：流量取值不在本查询——Service 层按闸门表最新时刻 ±20 分钟窗口
      * 批量查询流量表（WaterFlowMapper.selectLatestInWindowBatch，VALUES + LATERAL 一次取多站）。
      * 电压 vol 用 LATERAL 按站点索引点查电压表 t_auto_hltgq_water_vol_info（电压表 site = 站点 UUID，
@@ -133,6 +138,36 @@ public interface GateMonitorMapper extends BaseMapper<GateMonitor> {
      * @param endTime   截止时间（含），null 表示不限制
      */
     @Select("<script>" +
+            "WITH RECURSIVE grp AS ( " +
+            "  (SELECT g.site, g.gate_no FROM \"qixiao-apaas\".\"t_auto_hltgq_water_gate\" g " +
+            "   WHERE NOT (g.gate_no = '0' AND g.open_degree IS NULL) " +
+            "   <if test='site != null and site != \"\"'>AND g.site = #{site} </if>" +
+            "   <if test='startTime != null'>AND g.tm &gt;= #{startTime} </if>" +
+            "   <if test='endTime != null'>AND g.tm &lt;= #{endTime} </if>" +
+            "   ORDER BY g.site, g.gate_no LIMIT 1) " +
+            "  UNION ALL " +
+            "  SELECT nxt.site, nxt.gate_no FROM grp p CROSS JOIN LATERAL ( " +
+            "    SELECT g.site, g.gate_no FROM \"qixiao-apaas\".\"t_auto_hltgq_water_gate\" g " +
+            "    WHERE NOT (g.gate_no = '0' AND g.open_degree IS NULL) " +
+            "    <if test='site != null and site != \"\"'>AND g.site = #{site} </if>" +
+            "    <if test='startTime != null'>AND g.tm &gt;= #{startTime} </if>" +
+            "    <if test='endTime != null'>AND g.tm &lt;= #{endTime} </if>" +
+            "    AND (g.site, g.gate_no) &gt; (p.site, p.gate_no) " +
+            "    ORDER BY g.site, g.gate_no LIMIT 1 " +
+            "  ) nxt WHERE p.site IS NOT NULL " +
+            "), mx AS ( " +
+            "  SELECT p.site, p.gate_no, g2.tm FROM grp p " +
+            "  JOIN LATERAL ( " +
+            "    SELECT g.tm FROM \"qixiao-apaas\".\"t_auto_hltgq_water_gate\" g " +
+            "    WHERE NOT (g.gate_no = '0' AND g.open_degree IS NULL) " +
+            "    <if test='site != null and site != \"\"'>AND g.site = #{site} </if>" +
+            "    <if test='startTime != null'>AND g.tm &gt;= #{startTime} </if>" +
+            "    <if test='endTime != null'>AND g.tm &lt;= #{endTime} </if>" +
+            "    AND g.site = p.site AND g.gate_no = p.gate_no " +
+            "    ORDER BY g.tm DESC NULLS LAST LIMIT 1 " +
+            "  ) g2 ON true " +
+            "  WHERE p.site IS NOT NULL " +
+            ") " +
             "SELECT x.site, x.site_name, x.lon, x.lat, x.gate_no, x.tm, " +
             "x.open_degree, x.up_z, x.down_z, x.status, x.vol, x.canal_id, x.canal_name" +
             "<if test='startTime != null'>, x.prev_ttf</if> " +
@@ -148,19 +183,7 @@ public interface GateMonitorMapper extends BaseMapper<GateMonitor> {
             "    fv.vol, s.ywvyds AS canal_id, c.gfaegg AS canal_name" +
             "<if test='startTime != null'>, fq_prev.prev_ttf</if> " +
             "    FROM \"qixiao-apaas\".\"t_auto_hltgq_water_gate\" g " +
-            "    JOIN ( " +
-            "      SELECT g2.site, g2.gate_no, MAX(g2.tm) AS tm " +
-            "      FROM \"qixiao-apaas\".\"t_auto_hltgq_water_gate\" g2 " +
-            "      WHERE NOT (g2.gate_no = '0' AND g2.open_degree IS NULL) " +
-            "      <if test='site != null and site != \"\"'>AND g2.site = #{site} </if>" +
-            "      <if test='canalIds != null and canalIds.size() > 0'>" +
-            "AND g2.site IN (SELECT id FROM \"qixiao-apaas\".\"t_auto_hltgq_5nw74_vnqqef\" WHERE ywvyds IN " +
-            "<foreach collection='canalIds' item='cid' open='(' separator=',' close=')'>#{cid}</foreach>) " +
-            "      </if>" +
-            "      <if test='startTime != null'>AND g2.tm &gt;= #{startTime} </if>" +
-            "      <if test='endTime != null'>AND g2.tm &lt;= #{endTime} </if>" +
-            "      GROUP BY g2.site, g2.gate_no " +
-            "    ) m ON g.site = m.site AND g.gate_no = m.gate_no AND g.tm = m.tm " +
+            "    JOIN mx ON g.site = mx.site AND g.gate_no = mx.gate_no AND g.tm = mx.tm " +
             "    INNER JOIN \"qixiao-apaas\".\"t_auto_hltgq_5nw74_vnqqef\" s ON g.site = s.id " +
             "    LEFT JOIN \"qixiao-apaas\".\"t_auto_hltgq_knc3g_egvnhw\" c ON s.ywvyds = c.id " +
             "    LEFT JOIN LATERAL ( " +
@@ -182,6 +205,10 @@ public interface GateMonitorMapper extends BaseMapper<GateMonitor> {
             "    WHERE NOT (g.gate_no = '0' AND g.open_degree IS NULL) " +
             "    <if test='site == null or site == \"\"'>AND s.epjutj LIKE '%#4#%' </if>" +
             "    <if test='site != null and site != \"\"'>AND g.site = #{site} </if>" +
+            "    <if test='canalIds != null and canalIds.size() > 0'>" +
+            "AND s.ywvyds IN " +
+            "<foreach collection='canalIds' item='cid' open='(' separator=',' close=')'>#{cid}</foreach> " +
+            "    </if>" +
             "  ) t " +
             "  ORDER BY t.site, t.gn, t.tm DESC " +
             ") x " +
