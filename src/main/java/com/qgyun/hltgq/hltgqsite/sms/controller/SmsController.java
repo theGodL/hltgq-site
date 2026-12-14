@@ -85,8 +85,8 @@ public class SmsController {
 
     /**
      * 手动触发晚 8 点报（仅系统管理员）：与 20:00 定时任务同一链路。
-     * <p><b>内容与早 8 点报完全一致</b>（同模板、同参数、数据截止今日 08:00），
-     * 只换接收人清单（biz_type=evening），不等报文。
+     * <p><b>播报当天雨情</b>：同一模板，但雨量区间=今日 08:00→20:00、水位截 20:00、
+     * 模板 time=当天、hour=20；接收人取 evening 清单，不等报文。
      * <p>⚠ 会真实向全部晚 8 点报接收人发送短信，操作前确认取数日志无误。
      */
     @PostMapping("/evening/send")
@@ -96,7 +96,7 @@ public class SmsController {
         smsDailySummaryService.sendEveningSummaryNow();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("triggered", true);
-        body.put("note", "已按晚8点报链路执行（与早8点内容一致，接收人取 evening 清单），结果见服务日志");
+        body.put("note", "已按晚8点报链路执行（播报今日08:00→20:00雨情与20时水位，接收人取 evening 清单），结果见服务日志");
         return body;
     }
 

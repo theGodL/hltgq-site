@@ -68,8 +68,9 @@ public class SmsProperties {
     private String dailyCron;
 
     /**
-     * 晚 8 点报任务 cron（每天 20:00）：内容与早 8 点报完全相同（同一个模板 sms.template.daily、
-     * 同一套参数与数据截止 08:00），只是接收人取 evening 清单、发送记录 biz_type=evening。
+     * 晚 8 点报任务 cron（每天 20:00）：同一模板 sms.template.daily，但取数区间是当天
+     * （雨量=今日 08:00→20:00，水位截 20:00，模板 time=当天、hour=20），
+     * 接收人取 evening 清单、发送记录 biz_type=evening。
      */
     @Value("${sms.evening.cron:0 0 20 * * ?}")
     private String eveningCron;
