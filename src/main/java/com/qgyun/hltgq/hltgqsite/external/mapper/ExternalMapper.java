@@ -143,7 +143,7 @@ public interface ExternalMapper {
      * 避免下拉选中闸站后按水位类型筛选命中 0 条。
      */
     @Select("<script>" +
-            "SELECT s.id AS id, s.zzkaec AS name, s.iofhpi AS stcd " +
+            "SELECT s.id AS id, s.zzkaec AS name, s.iofhpi AS stcd, s.ywvyds AS ywvyds " +
             "FROM \"qixiao-apaas\".\"t_auto_hltgq_5nw74_vnqqef\" s " +
             "WHERE (s.epjutj LIKE '%#1#%' OR s.epjutj LIKE '%#2#%' OR s.epjutj LIKE '%#3#%' " +
             "OR s.epjutj LIKE '%#4#%' OR s.epjutj LIKE '%#5#%' OR s.epjutj LIKE '%#7#%' " +
@@ -153,6 +153,15 @@ public interface ExternalMapper {
             "ORDER BY s.iofhpi NULLS LAST" +
             "</script>")
     List<Map<String, Object>> selectStationOptions(@Param("typeCode") String typeCode);
+
+    /**
+     * 站点档案监测类型清单（id / 站点编号 / 归属渠系 / 监测类型 epjutj 原值）：
+     * 供数据范围限定（如麻塘湖部门/角色）在内存复算 station-count 各口径计数，
+     * 与 selectStationCount 的 SQL 过滤口径保持一致（档案表百级规模）。
+     */
+    @Select("SELECT id AS id, iofhpi AS iofhpi, ywvyds AS ywvyds, epjutj AS epjutj " +
+            "FROM \"qixiao-apaas\".\"t_auto_hltgq_5nw74_vnqqef\"")
+    List<Map<String, Object>> selectArchiveTypes();
 
     /**
      * 巡检汇总：累计巡检次数（已提交）/ 巡检计划总数 / 完成巡检数（计划已完成）。

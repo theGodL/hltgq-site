@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.metadata.OrderItem;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
 import com.qgyun.hltgq.hltgqsite.entity.StPptnR;
 import com.qgyun.hltgq.hltgqsite.model.util.ApiResultUtils;
@@ -25,6 +26,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -38,6 +40,9 @@ public class StPptnRController {
     @Autowired
     private StPptnRService stPptnRService;
 
+    @Autowired
+    private DataScopeService dataScopeService;
+
     /**
      * 每站最新水文日聚合（原始 DRP 直接聚合，非业务雨量口径）
      * 注意：花凉亭水库报文 DRP 恒为 0，该接口返回 0 属真实入库值；
@@ -45,15 +50,40 @@ public class StPptnRController {
      */
     @GetMapping("/latest")
     public List<StPptnR> latest() {
-        return stPptnRService.latestPerStation();
+        List<StPptnR> list = stPptnRService.latestPerStation();
+        if (!dataScopeService.isMthScoped()) {
+            return list;
+        }
+        // 数据范围收口：麻塘湖范围登录人只返回麻塘湖站点
+        List<StPptnR> scoped = new ArrayList<>();
+        if (list != null) {
+            for (StPptnR row : list) {
+                if (row != null && dataScopeService.isMthSiteKey(row.getStcd())) {
+                    scoped.add(row);
+                }
+            }
+        }
+        return scoped;
     }
 
     @GetMapping("/list")
     public List<StPptnR> list(@RequestParam(required = false) String stcd) {
         QueryWrapper<StPptnR> wrapper = new QueryWrapper<StPptnR>().orderByAsc("TM");
-        if (stcd != null) wrapper.eq("STCD", stcd);
-        // 全站模式仅保留监测类型含雨量 #2# 的站点
-        else wrapper.inSql("STCD", "SELECT iofhpi FROM \"qixiao-apaas\".t_auto_hltgq_5nw74_vnqqef WHERE epjutj LIKE '%#2#%'");
+        if (stcd != null) {
+            dataScopeService.assertStationVisible(stcd);
+            wrapper.eq("STCD", stcd);
+        } else if (dataScopeService.isMthScoped()) {
+            // 数据范围收口：麻塘湖范围登录人不传站码时仅返回麻塘湖站点
+            Set<String> keys = dataScopeService.mthSiteKeys();
+            if (keys == null || keys.isEmpty()) {
+                wrapper.apply("1=0");
+            } else {
+                wrapper.in("STCD", keys);
+            }
+        } else {
+            // 全站模式仅保留监测类型含雨量 #2# 的站点
+            wrapper.inSql("STCD", "SELECT iofhpi FROM \"qixiao-apaas\".t_auto_hltgq_5nw74_vnqqef WHERE epjutj LIKE '%#2#%'");
+        }
         // 软删过滤（监测数据删除方案 §5.4）：已删行不展示
         wrapper.apply("deleted IS NOT TRUE");
         return stPptnRService.list(wrapper);
@@ -71,14 +101,32 @@ public class StPptnRController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
         QueryWrapper<StPptnR> wrapper = new QueryWrapper<>();
-        if (stcd != null) wrapper.eq("STCD", stcd);
-        // 全站模式仅保留监测类型含雨量 #2# 的站点
-        else wrapper.inSql("STCD", "SELECT iofhpi FROM \"qixiao-apaas\".t_auto_hltgq_5nw74_vnqqef WHERE epjutj LIKE '%#2#%'");
+        applyRainStcdScope(wrapper, stcd);
         if (startTime != null) wrapper.ge("TM", Timestamp.valueOf(startTime));
         if (endTime != null) wrapper.le("TM", Timestamp.valueOf(endTime));
         // 软删过滤（监测数据删除方案 §5.4）：已删行不展示
         wrapper.apply("deleted IS NOT TRUE");
         return stPptnRService.dailyPage(new Page<>(page, size), wrapper);
+    }
+
+    /** 雨量原始数据查询站码范围收口：指定 stcd 校验归属；不传时麻塘湖范围登录人只查麻塘湖站点 */
+    private void applyRainStcdScope(QueryWrapper<StPptnR> wrapper, String stcd) {
+        if (stcd != null) {
+            dataScopeService.assertStationVisible(stcd);
+            wrapper.eq("STCD", stcd);
+            return;
+        }
+        if (dataScopeService.isMthScoped()) {
+            Set<String> keys = dataScopeService.mthSiteKeys();
+            if (keys == null || keys.isEmpty()) {
+                wrapper.apply("1=0");
+            } else {
+                wrapper.in("STCD", keys);
+            }
+            return;
+        }
+        // 全站模式仅保留监测类型含雨量 #2# 的站点
+        wrapper.inSql("STCD", "SELECT iofhpi FROM \"qixiao-apaas\".t_auto_hltgq_5nw74_vnqqef WHERE epjutj LIKE '%#2#%'");
     }
 
     @GetMapping("/page")
@@ -89,9 +137,7 @@ public class StPptnRController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
         QueryWrapper<StPptnR> wrapper = new QueryWrapper<>();
-        if (stcd != null) wrapper.eq("STCD", stcd);
-        // 全站模式仅保留监测类型含雨量 #2# 的站点
-        else wrapper.inSql("STCD", "SELECT iofhpi FROM \"qixiao-apaas\".t_auto_hltgq_5nw74_vnqqef WHERE epjutj LIKE '%#2#%'");
+        applyRainStcdScope(wrapper, stcd);
         if (startTime != null) wrapper.ge("TM", Timestamp.valueOf(startTime));
         if (endTime != null) wrapper.le("TM", Timestamp.valueOf(endTime));
         // 软删过滤（监测数据删除方案 §5.4）：已删行不展示
@@ -105,9 +151,7 @@ public class StPptnRController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
         QueryWrapper<StPptnR> wrapper = new QueryWrapper<StPptnR>().orderByAsc("TM");
-        if (stcd != null) wrapper.eq("STCD", stcd);
-        // 全站模式仅保留监测类型含雨量 #2# 的站点
-        else wrapper.inSql("STCD", "SELECT iofhpi FROM \"qixiao-apaas\".t_auto_hltgq_5nw74_vnqqef WHERE epjutj LIKE '%#2#%'");
+        applyRainStcdScope(wrapper, stcd);
         if (startTime != null) wrapper.ge("TM", Timestamp.valueOf(startTime));
         if (endTime != null) wrapper.le("TM", Timestamp.valueOf(endTime));
         // 软删过滤（监测数据删除方案 §5.4）：已删行不展示
@@ -119,6 +163,7 @@ public class StPptnRController {
     public StPptnR getOne(
             @RequestParam String stcd,
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime tm) {
+        dataScopeService.assertStationVisible(stcd);
         // 软删过滤（监测数据删除方案 §5.4）：已删行不可见（恢复请走历史数据管理接口）
         return stPptnRService.getOne(new QueryWrapper<StPptnR>()
                 .eq("STCD", stcd)
@@ -171,7 +216,8 @@ public class StPptnRController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(required = false) String zone) {
-        return stPptnRService.gqRainfallPage(page, size, stcd, canalId, startTime, endTime, zone);
+        return stPptnRService.gqRainfallPage(page, size, stcd, canalId, startTime, endTime,
+                dataScopeService.enforceZone(zone));
     }
 
     /**
@@ -186,6 +232,7 @@ public class StPptnRController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(required = false, defaultValue = "hour") String granularity) {
+        dataScopeService.assertStationVisible(stcd);
         // 默认近 7 天：小时级截止到整点，分钟级截止到当前分钟
         LocalDateTime now = LocalDateTime.now().withSecond(0).withNano(0);
         if (!"minute".equalsIgnoreCase(granularity)) {
@@ -207,6 +254,7 @@ public class StPptnRController {
             @RequestParam String stcd,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
+        dataScopeService.assertStationVisible(stcd);
         return stPptnRService.gqRainfallHistoryPage(page, size, stcd, startTime, endTime);
     }
 
@@ -229,7 +277,8 @@ public class StPptnRController {
         LocalDate now = LocalDate.now();
         if (startDate == null) startDate = now;
         if (endDate == null) endDate = now;
-        return stPptnRService.gqDailyRainfall(startDate, endDate, canalId, zone);
+        return stPptnRService.gqDailyRainfall(startDate, endDate, canalId,
+                dataScopeService.enforceZone(zone));
     }
 
     /**
@@ -243,6 +292,7 @@ public class StPptnRController {
     public ReservoirRainfallVO reservoirRainfall(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate) {
+        dataScopeService.assertNotMthScoped("无权访问花凉亭水库数据");
         LocalDate now = LocalDate.now();
         if (startDate == null) startDate = now;
         if (endDate == null) endDate = now;
@@ -261,6 +311,7 @@ public class StPptnRController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate,
             @RequestParam(defaultValue = "60") int interval) {
+        dataScopeService.assertNotMthScoped("无权访问花凉亭水库数据");
         if (!VALID_INTERVALS.contains(interval)) {
             throw new IllegalArgumentException("interval 不合法: " + interval
                     + "（可选 15/30/45/60/120/180/240/360/480/720/1440 分钟）");
@@ -282,6 +333,7 @@ public class StPptnRController {
             @RequestParam(required = false) String yearMonth,
             @RequestParam(defaultValue = "1") int startMonth,
             @RequestParam(defaultValue = "12") int endMonth) {
+        dataScopeService.assertNotMthScoped("无权访问花凉亭水库数据");
         int y = (year != null) ? year : LocalDate.now().getYear();
         if (yearMonth != null && !yearMonth.isEmpty()) {
             // 旧参数兼容：yearMonth=yyyy-MM 视为单月区间
@@ -304,6 +356,7 @@ public class StPptnRController {
     public List<ReservoirExtremeRainfallVO> reservoirExtremeRainfall(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate) {
+        dataScopeService.assertNotMthScoped("无权访问花凉亭水库数据");
         LocalDate now = LocalDate.now();
         if (startDate == null) startDate = now.withDayOfMonth(1);
         if (endDate == null) endDate = now;
@@ -317,6 +370,7 @@ public class StPptnRController {
     @GetMapping("/reservoir-rainfall-brief")
     public List<ReservoirRainfallBriefVO> reservoirRainfallBrief(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate date) {
+        dataScopeService.assertNotMthScoped("无权访问花凉亭水库数据");
         if (date == null) date = LocalDate.now();
         return stPptnRService.reservoirRainfallBrief(date);
     }

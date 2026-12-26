@@ -2,6 +2,7 @@ package com.qgyun.hltgq.hltgqsite.external.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.external.mapper.ExternalMapper;
 import com.qgyun.hltgq.hltgqsite.external.vo.ExternalVO;
 import com.qgyun.hltgq.hltgqsite.service.FlowMonitorService;
@@ -100,6 +101,9 @@ public class ExternalService {
 
     @Autowired
     private ExternalMapper mapper;
+
+    @Autowired
+    private DataScopeService dataScopeService;
 
     @Autowired
     private StationSortService stationSortService;
@@ -375,6 +379,10 @@ public class ExternalService {
         String typeCode = trimmedType.isEmpty() ? null : monitorTypeCode(trimmedType);
         String keyword = CheckUtils.trim(name);
         List<Map<String, Object>> archives = mapper.selectArchiveByType(typeCode, keyword);
+        // 数据范围收口：麻塘湖部门/角色登录人只返回麻塘湖灌区站点档案（渠系子树 + 兜底站）
+        if (dataScopeService.isMthScoped()) {
+            archives = dataScopeService.filterArchiveRows(archives);
+        }
         ExternalVO.StationMonitor vo = new ExternalVO.StationMonitor();
         if (archives.isEmpty()) {
             // 站名筛选无命中（或该类型下无档案站点）：不查实时值，直接返回空列表（设备计数也收敛为 0）
@@ -447,7 +455,8 @@ public class ExternalService {
      * name 非空时只统计命中站点下的设备。站点集合为空、或站点下一台设备都没有时为 0/0。
      */
     private void applyCounts(ExternalVO.StationMonitor vo, String typeCode, String name) {
-        DeviceCounts counts = deviceCounts(vo.getData(), name);
+        List<String> mthSiteIds = dataScopeService.isMthScoped() ? dataScopeService.mthSiteIds() : null;
+        DeviceCounts counts = deviceCounts(vo.getData(), name, mthSiteIds);
         if (typeCode == null) {
             vo.setTotalCount(counts.total);
             vo.setOnlineCount(counts.online);
@@ -470,12 +479,13 @@ public class ExternalService {
      * <p>未登记类型的设备只计入合计（total/online），不进入 1..8 任何键，
      * 故 typeCounts 各项之和可能小于 totalCount。
      */
-    private DeviceCounts deviceCounts(List<Map<String, Object>> rows, String name) {
+    private DeviceCounts deviceCounts(List<Map<String, Object>> rows, String name, List<String> scopeSiteIds) {
         DeviceCounts counts = new DeviceCounts();
         for (int i = 1; i <= 8; i++) {
             counts.byType.put(String.valueOf(i), new ExternalVO.TypeCount());
         }
-        // 无 name 筛选 = 全量台账（siteIds 传 null）；有 name 筛选 = 命中站点子集
+        // 无 name 筛选 = 全量台账（siteIds 传 null）；有 name 筛选 = 命中站点子集；
+        // 数据范围限定（scopeSiteIds 非 null）= 只统计该范围站点下的设备
         List<String> siteIds = null;
         if (name != null && !name.isEmpty()) {
             siteIds = new ArrayList<>();
@@ -485,6 +495,11 @@ public class ExternalService {
                     siteIds.add(id.trim());
                 }
             }
+            if (siteIds.isEmpty()) {
+                return counts;
+            }
+        } else if (scopeSiteIds != null) {
+            siteIds = scopeSiteIds;
             if (siteIds.isEmpty()) {
                 return counts;
             }
@@ -726,7 +741,13 @@ public class ExternalService {
      * @param type 监测类型，可选：1..8 / #N# / 语义串；null/空白 = 全量统计
      */
     public ExternalVO.StationCount stationCount(String type) {
-        Map<String, Object> row = mapper.selectStationCount();
+        Map<String, Object> row;
+        if (dataScopeService.isMthScoped()) {
+            // 数据范围收口：麻塘湖部门/角色登录人按麻塘湖站点档案复算各口径计数
+            row = countArchiveTypes(dataScopeService.filterArchiveRows(mapper.selectArchiveTypes()));
+        } else {
+            row = mapper.selectStationCount();
+        }
         Map<String, Long> counts = new LinkedHashMap<>();
         for (int i = 1; i <= 8; i++) {
             counts.put(String.valueOf(i), longOf(row.get("type_" + i)));
@@ -761,6 +782,9 @@ public class ExternalService {
     public ExternalVO.StationOptions stationOptions(String type) {
         String typeKey = countTypeKey(type);
         List<Map<String, Object>> rows = mapper.selectStationOptions(typeKey == null ? null : "#" + typeKey + "#");
+        if (dataScopeService.isMthScoped()) {
+            rows = dataScopeService.filterArchiveRows(rows);
+        }
         List<ExternalVO.StationOption> items = new ArrayList<>(rows.size());
         for (Map<String, Object> row : rows) {
             ExternalVO.StationOption item = new ExternalVO.StationOption();
@@ -772,6 +796,50 @@ public class ExternalService {
         ExternalVO.StationOptions vo = new ExternalVO.StationOptions();
         vo.setData(items);
         return vo;
+    }
+
+    /**
+     * 按站点档案监测类型行（epjutj 原值）复算 station-count 各计数口径，
+     * 与 selectStationCount 的 SQL 筛选条件一一对应（用于数据范围限定场景）。
+     */
+    private Map<String, Object> countArchiveTypes(List<Map<String, Object>> rows) {
+        long total = rows == null ? 0 : rows.size();
+        long typedTotal = 0;
+        long[] byType = new long[9];
+        if (rows != null) {
+            for (Map<String, Object> row : rows) {
+                String epjutj = ValueConvertUtils.str(row.get("epjutj"));
+                if (epjutj == null) {
+                    continue;
+                }
+                boolean t1 = epjutj.contains("#1#");
+                boolean t2 = epjutj.contains("#2#");
+                boolean t3 = epjutj.contains("#3#");
+                boolean t4 = epjutj.contains("#4#");
+                boolean t5 = epjutj.contains("#5#");
+                boolean t6 = epjutj.contains("#6#");
+                boolean t7 = epjutj.contains("#7#");
+                boolean t8 = epjutj.contains("#8#");
+                if (t1 || t2 || t3 || t4 || t5 || t7 || t8) {
+                    typedTotal++;
+                }
+                if (t1 && !t4) byType[1]++;
+                if (t2) byType[2]++;
+                if (t3) byType[3]++;
+                if (t4) byType[4]++;
+                if (t5) byType[5]++;
+                if (t6) byType[6]++;
+                if (t7) byType[7]++;
+                if (t8) byType[8]++;
+            }
+        }
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("total", total);
+        row.put("typed_total", typedTotal);
+        for (int i = 1; i <= 8; i++) {
+            row.put("type_" + i, byType[i]);
+        }
+        return row;
     }
 
     /**

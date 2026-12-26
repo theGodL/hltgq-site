@@ -97,5 +97,8 @@ public class NetworkDeviceVO {
         /** 状态来源：device = 设备表 status，site = 设备 status 为空回退站点档案 zebpsu（仅后端日志核对用，不出现在响应中） */
         @com.fasterxml.jackson.annotation.JsonIgnore
         private String statusFrom;
+        /** 所属站点档案主键（数据范围过滤用，不出现在响应中） */
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        private String site;
     }
 }

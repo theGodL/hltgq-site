@@ -25,4 +25,10 @@ public class CurrentUserVO {
 
     /** 登录名（t_apaas_uc_user.login_name），三维 SSO 使用 */
     private String loginName;
+
+    /**
+     * 数据范围：命中麻塘湖部门（mthsksnglzx）/ 角色（MTH）时为 "mth"（仅可见麻塘湖灌区数据），
+     * 其余登录人为 null（不受限）。由 DataScopeService 统一判定。
+     */
+    private String dataScope;
 }

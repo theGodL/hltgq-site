@@ -40,9 +40,14 @@ public interface DashboardMapper {
             "COUNT(d.id) FILTER (WHERE COALESCE(NULLIF(d.status, ''), s.zebpsu) IN ('#1#', '#1', '1')) AS online_cnt " +
             "FROM \"qixiao-apaas\".\"t_auto_hltgq_water_device\" d " +
             "LEFT JOIN \"qixiao-apaas\".\"t_auto_hltgq_5nw74_vnqqef\" s ON d.site = s.id " +
-            "<if test='site != null and site != \"\"'>WHERE (d.site = #{site} OR d.site IN (" + SITE_KEY_IDS + ")) </if>" +
+            "<where>" +
+            "<if test='site != null and site != \"\"'>AND (d.site = #{site} OR d.site IN (" + SITE_KEY_IDS + ")) </if>" +
+            "<if test='scopeSiteIds != null and scopeSiteIds.size() > 0'>AND d.site IN " +
+            "<foreach collection='scopeSiteIds' item='sid' open='(' separator=',' close=')'>#{sid}</foreach> </if>" +
+            "</where>" +
             "</script>")
-    Map<String, Object> selectDeviceCount(@Param("site") String site);
+    Map<String, Object> selectDeviceCount(@Param("site") String site,
+                                          @Param("scopeSiteIds") List<String> scopeSiteIds);
 
     /**
      * 闸门设备总数与开启数：统计对象是「闸门设备/闸孔」（设备台账 type 含 #4#，一台算一台），
@@ -69,8 +74,11 @@ public interface DashboardMapper {
             ") o ON o.device = d.id " +
             "WHERE d.type LIKE '%#4#%' " +
             "<if test='site != null and site != \"\"'>AND (d.site = #{site} OR d.site IN (" + SITE_KEY_IDS + ")) </if>" +
+            "<if test='scopeSiteIds != null and scopeSiteIds.size() > 0'>AND d.site IN " +
+            "<foreach collection='scopeSiteIds' item='sid' open='(' separator=',' close=')'>#{sid}</foreach> </if>" +
             "</script>")
-    Map<String, Object> selectGateCount(@Param("site") String site);
+    Map<String, Object> selectGateCount(@Param("site") String site,
+                                        @Param("scopeSiteIds") List<String> scopeSiteIds);
 
     /**
      * 未处理告警数：未关闭即未处理（#1# 未确认、#2# 已确认、#3# 处理中；#4# 已关闭不计），
@@ -83,8 +91,11 @@ public interface DashboardMapper {
             "FROM \"qixiao-apaas\".\"t_auto_hltgq_water_alert\" " +
             "WHERE status IN ('#1#', '#2#', '#3#') " +
             "<if test='site != null and site != \"\"'>AND (site = #{site} OR site IN (" + SITE_KEY_IDS + ")) </if>" +
+            "<if test='scopeSiteKeys != null and scopeSiteKeys.size() > 0'>AND site IN " +
+            "<foreach collection='scopeSiteKeys' item='sk' open='(' separator=',' close=')'>#{sk}</foreach> </if>" +
             "</script>")
-    long selectUnhandledAlarmCount(@Param("site") String site);
+    long selectUnhandledAlarmCount(@Param("site") String site,
+                                   @Param("scopeSiteKeys") List<String> scopeSiteKeys);
 
     /**
      * 某站点未关闭的告警列表（未关闭即未处理：#1# 未确认、#2# 已确认、#3# 处理中；#4# 已关闭不计），

@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.decision.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.decision.mapper.NetworkDeviceMapper;
 import com.qgyun.hltgq.hltgqsite.decision.vo.NetworkDeviceVO;
 import org.slf4j.Logger;
@@ -57,6 +58,9 @@ public class NetworkDeviceService {
     private NetworkDeviceMapper mapper;
 
     @Autowired
+    private DataScopeService dataScopeService;
+
+    @Autowired
     private StringRedisTemplate redisTemplate;
 
     @Autowired
@@ -66,19 +70,38 @@ public class NetworkDeviceService {
     @Value("${network-device.region-name:花凉亭水库灌区管理处}")
     private String regionName;
 
+    /** 麻塘湖数据范围登录人看到的管理单位名称 */
+    @Value("${network-device.mth-region-name:麻塘湖水库枢纽管理中心}")
+    private String mthRegionName;
+
     /** 网络设备监控总览 */
     public NetworkDeviceVO summary() {
-        NetworkDeviceVO cached = readFromCache();
+        boolean mthScoped = dataScopeService.isMthScoped();
+        String cacheKey = mthScoped ? CACHE_KEY + ":mth" : CACHE_KEY;
+        NetworkDeviceVO cached = readFromCache(cacheKey);
         if (cached != null) {
             return cached;
         }
-        NetworkDeviceVO vo = build();
-        writeToCache(vo);
+        NetworkDeviceVO vo = build(mthScoped);
+        writeToCache(cacheKey, vo);
         return vo;
     }
 
-    private NetworkDeviceVO build() {
+    private NetworkDeviceVO build(boolean mthScoped) {
         List<NetworkDeviceVO.Device> devices = mapper.selectAllDevices();
+        // 数据范围收口：麻塘湖部门/角色登录人只统计麻塘湖站点下的设备
+        if (mthScoped) {
+            List<String> scopeSiteIds = dataScopeService.mthSiteIds();
+            Set<String> allowed = scopeSiteIds == null
+                    ? Collections.<String>emptySet() : new HashSet<>(scopeSiteIds);
+            List<NetworkDeviceVO.Device> scoped = new ArrayList<>();
+            for (NetworkDeviceVO.Device d : devices) {
+                if (d.getSite() != null && allowed.contains(d.getSite())) {
+                    scoped.add(d);
+                }
+            }
+            devices = scoped;
+        }
         // 告警设备集合：未关闭告警去重（同一台设备多条告警只算 1 台）；
         // 查询异常时降级为空集并告警日志（接口仍可用），避免告警库异常导致整页打不开
         Set<String> alertDeviceIds;
@@ -99,7 +122,7 @@ public class NetworkDeviceService {
             d.setStatus(isOnline(d.getStatus()) ? "online" : "offline");
         }
         NetworkDeviceVO vo = new NetworkDeviceVO();
-        vo.setRegionName(regionName);
+        vo.setRegionName(mthScoped ? mthRegionName : regionName);
         vo.setTotal(devices.size());
 
         // 设备按主类型唯一归类（type 多值取首个命中分类的编码），命中不到的计入「未分类」：
@@ -210,9 +233,9 @@ public class NetworkDeviceService {
         return cp;
     }
 
-    private NetworkDeviceVO readFromCache() {
+    private NetworkDeviceVO readFromCache(String cacheKey) {
         try {
-            String json = redisTemplate.opsForValue().get(CACHE_KEY);
+            String json = redisTemplate.opsForValue().get(cacheKey);
             return json == null ? null : objectMapper.readValue(json, NetworkDeviceVO.class);
         } catch (Exception e) {
             log.debug("网络设备汇总缓存读取失败，降级直查: {}", e.getMessage());
@@ -220,9 +243,9 @@ public class NetworkDeviceService {
         }
     }
 
-    private void writeToCache(NetworkDeviceVO vo) {
+    private void writeToCache(String cacheKey, NetworkDeviceVO vo) {
         try {
-            redisTemplate.opsForValue().set(CACHE_KEY,
+            redisTemplate.opsForValue().set(cacheKey,
                     objectMapper.writeValueAsString(vo), CACHE_TTL_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
             log.debug("网络设备汇总缓存写入失败: {}", e.getMessage());

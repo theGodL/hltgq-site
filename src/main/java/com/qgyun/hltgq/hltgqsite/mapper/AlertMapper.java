@@ -34,6 +34,8 @@ public interface AlertMapper {
             "<if test='typeOverlimit != null and typeOverlimit'>AND a.type = '#1#' </if>" +
             "<if test='typeOther != null and typeOther'>AND (a.type IS NULL OR a.type &lt;&gt; '#1#') </if>" +
             "<if test='siteTypeFilter != null'>AND s.epjutj LIKE CONCAT('%', #{siteTypeFilter}, '%') </if>" +
+            "<if test='scopeSiteKeys != null and scopeSiteKeys.size() > 0'>AND a.site IN " +
+            "<foreach collection='scopeSiteKeys' item='sk' open='(' separator=',' close=')'>#{sk}</foreach> </if>" +
             "<if test='startTime != null'>AND a.time &gt;= #{startTime} </if>" +
             "<if test='endTime != null'>AND a.time &lt;= #{endTime} </if>" +
             "</script>")
@@ -43,6 +45,7 @@ public interface AlertMapper {
                           @Param("typeOverlimit") Boolean typeOverlimit,
                           @Param("typeOther") Boolean typeOther,
                           @Param("siteTypeFilter") String siteTypeFilter,
+                          @Param("scopeSiteKeys") List<String> scopeSiteKeys,
                           @Param("startTime") LocalDateTime startTime,
                           @Param("endTime") LocalDateTime endTime);
 
@@ -68,6 +71,8 @@ public interface AlertMapper {
             "<if test='typeOverlimit != null and typeOverlimit'>AND a.type = '#1#' </if>" +
             "<if test='typeOther != null and typeOther'>AND (a.type IS NULL OR a.type &lt;&gt; '#1#') </if>" +
             "<if test='siteTypeFilter != null'>AND s.epjutj LIKE CONCAT('%', #{siteTypeFilter}, '%') </if>" +
+            "<if test='scopeSiteKeys != null and scopeSiteKeys.size() > 0'>AND a.site IN " +
+            "<foreach collection='scopeSiteKeys' item='sk' open='(' separator=',' close=')'>#{sk}</foreach> </if>" +
             "<if test='startTime != null'>AND a.time &gt;= #{startTime} </if>" +
             "<if test='endTime != null'>AND a.time &lt;= #{endTime} </if>" +
             "ORDER BY a.time DESC, a.id DESC " +
@@ -79,6 +84,7 @@ public interface AlertMapper {
                                       @Param("typeOverlimit") Boolean typeOverlimit,
                                       @Param("typeOther") Boolean typeOther,
                                       @Param("siteTypeFilter") String siteTypeFilter,
+                                      @Param("scopeSiteKeys") List<String> scopeSiteKeys,
                                       @Param("startTime") LocalDateTime startTime,
                                       @Param("endTime") LocalDateTime endTime,
                                       @Param("limit") int limit,

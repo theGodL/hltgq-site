@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.service.FlowMonitorService;
 import com.qgyun.hltgq.hltgqsite.vo.FlowMonitoringVO;
 import com.qgyun.hltgq.hltgqsite.vo.FlowStationVO;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import com.qgyun.hltgq.hltgqsite.model.util.ValueConvertUtils;
 
@@ -28,6 +30,9 @@ public class FlowMonitorController {
 
     @Autowired
     private FlowMonitorService flowMonitorService;
+
+    @Autowired
+    private DataScopeService dataScopeService;
 
     /**
      * 流量监测-最新数据
@@ -56,7 +61,9 @@ public class FlowMonitorController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(required = false) String zone) {
         List<String> stcdList = ValueConvertUtils.split(stcds, ",");
-        return flowMonitorService.monitoring(stcdList, canalId, startTime, endTime, zone);
+        // 数据范围收口：麻塘湖部门/角色登录人一律限定 zone=mth（忽略前端传入）
+        return flowMonitorService.monitoring(stcdList, canalId, startTime, endTime,
+                dataScopeService.enforceZone(zone));
     }
 
     /**
@@ -75,6 +82,7 @@ public class FlowMonitorController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(required = false, defaultValue = "hour") String granularity) {
+        dataScopeService.assertStationVisible(stcd);
         return flowMonitorService.trend(stcd, startTime, endTime, granularity);
     }
 
@@ -95,6 +103,7 @@ public class FlowMonitorController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size) {
+        dataScopeService.assertStationVisible(stcd);
         return flowMonitorService.history(stcd, startTime, endTime, page, size);
     }
 
@@ -109,6 +118,10 @@ public class FlowMonitorController {
     @GetMapping("/station-flow")
     public List<FlowStationVO> stationFlow(
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm") LocalDateTime time) {
+        // 固定八站均为花凉亭灌区站，麻塘湖范围登录人不可见
+        if (dataScopeService.isMthScoped()) {
+            return Collections.emptyList();
+        }
         return flowMonitorService.stationFlow(time);
     }
 
@@ -124,6 +137,9 @@ public class FlowMonitorController {
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate date,
             @RequestParam(defaultValue = "1") int interval,
             @RequestParam String stcds) {
+        for (String stcd : stcds.split(",")) {
+            dataScopeService.assertStationVisible(stcd);
+        }
         return flowMonitorService.periodRegime(date, interval,
                 Arrays.asList(stcds.split(",")));
     }

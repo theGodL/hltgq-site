@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.service.WaterQualityService;
 import com.qgyun.hltgq.hltgqsite.vo.StationSiteVO;
 import com.qgyun.hltgq.hltgqsite.vo.WaterQualityTrendVO;
@@ -27,6 +28,9 @@ public class WaterQualityController {
     @Autowired
     private WaterQualityService waterQualityService;
 
+    @Autowired
+    private DataScopeService dataScopeService;
+
     /**
      * 水质监测-首页（每站点最新一条）
      * <p>含站点名称、站点编号、监测时间、氨氮/COD/BOD/TP/TN/溶解氧及该站水质阈值行。
@@ -44,7 +48,8 @@ public class WaterQualityController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate,
             @RequestParam(required = false) String zone) {
-        return waterQualityService.monitoring(ValueConvertUtils.split(stcds, ","), startDate, endDate, zone);
+        return waterQualityService.monitoring(ValueConvertUtils.split(stcds, ","), startDate, endDate,
+                dataScopeService.enforceZone(zone));
     }
 
     /**
@@ -65,6 +70,7 @@ public class WaterQualityController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(required = false, defaultValue = "hour") String granularity) {
+        dataScopeService.assertStationVisible(stcd);
         return waterQualityService.trend(stcd, startTime, endTime, granularity);
     }
 
@@ -85,6 +91,7 @@ public class WaterQualityController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size) {
+        dataScopeService.assertStationVisible(stcd);
         return waterQualityService.history(stcd, startTime, endTime, page, size);
     }
 
@@ -95,6 +102,6 @@ public class WaterQualityController {
      */
     @GetMapping("/sites")
     public List<StationSiteVO> sites(@RequestParam(required = false) String zone) {
-        return waterQualityService.sites(zone);
+        return waterQualityService.sites(dataScopeService.enforceZone(zone));
     }
 }

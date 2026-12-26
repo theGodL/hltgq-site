@@ -1,5 +1,6 @@
 package com.qgyun.hltgq.hltgqsite.controller;
 
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.entity.StRiverR;
 import com.qgyun.hltgq.hltgqsite.entity.StStinfo;
 import com.qgyun.hltgq.hltgqsite.mapper.StPptnRMapper;
@@ -49,6 +50,9 @@ public class StationMetricsController {
     @Autowired
     private StationSortService stationSortService;
 
+    @Autowired
+    private DataScopeService dataScopeService;
+
     /**
      * 全量站点分类查询
      *
@@ -63,18 +67,20 @@ public class StationMetricsController {
     @GetMapping("/sites")
     public Object sites(@RequestParam(required = false) String type,
                         @RequestParam(required = false) String zone) {
+        // 数据范围收口：麻塘湖部门/角色登录人一律限定 zone=mth（忽略前端传入）
+        String effectiveZone = dataScopeService.enforceZone(zone);
         // 指定类型 → 返回单一列表
         if (type != null && !type.isEmpty()) {
-            return applyOrder(type, stationSiteService.sitesOfType(type, zone));
+            return applyOrder(type, stationSiteService.sitesOfType(type, effectiveZone));
         }
 
         // 不传 type → 返回全量分组
         StationSitesVO vo = stationSiteService.allSites();
-        vo.setRainfall(applyOrder("rainfall", stationSiteService.filterByZone(vo.getRainfall(), zone)));
-        vo.setWaterLevel(applyOrder("waterLevel", stationSiteService.filterByZone(vo.getWaterLevel(), zone)));
-        vo.setGate(applyOrder("gate", stationSiteService.filterByZone(vo.getGate(), zone)));
-        vo.setFlow(applyOrder("flow", stationSiteService.filterByZone(vo.getFlow(), zone)));
-        vo.setMoisture(applyOrder("moisture", stationSiteService.filterByZone(vo.getMoisture(), zone)));
+        vo.setRainfall(applyOrder("rainfall", stationSiteService.filterByZone(vo.getRainfall(), effectiveZone)));
+        vo.setWaterLevel(applyOrder("waterLevel", stationSiteService.filterByZone(vo.getWaterLevel(), effectiveZone)));
+        vo.setGate(applyOrder("gate", stationSiteService.filterByZone(vo.getGate(), effectiveZone)));
+        vo.setFlow(applyOrder("flow", stationSiteService.filterByZone(vo.getFlow(), effectiveZone)));
+        vo.setMoisture(applyOrder("moisture", stationSiteService.filterByZone(vo.getMoisture(), effectiveZone)));
         return vo;
     }
 
@@ -115,6 +121,7 @@ public class StationMetricsController {
 
         return stations.stream()
                 .filter(s -> s.getStcd() != null)
+                .filter(s -> !dataScopeService.isMthScoped() || dataScopeService.isMthSiteKey(s.getStcd().trim()))
                 .map(s -> {
             String stcd = s.getStcd().trim();
             StationMetricsVO vo = new StationMetricsVO();

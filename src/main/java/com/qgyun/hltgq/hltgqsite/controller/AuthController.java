@@ -2,6 +2,7 @@ package com.qgyun.hltgq.hltgqsite.controller;
 
 import com.qgyun.hltgq.hltgqsite.archive.client.ArchiveClient;
 import com.qgyun.hltgq.hltgqsite.archive.service.ArchiveSyncService;
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.auth.RolePermissionService;
 import com.qgyun.hltgq.hltgqsite.auth.SessionContextService;
 import com.qgyun.hltgq.hltgqsite.auth.ThreeDimensionalSsoService;
@@ -41,6 +42,9 @@ public class AuthController {
 
     @Autowired
     private RolePermissionService rolePermissionService;
+
+    @Autowired
+    private DataScopeService dataScopeService;
 
     @Autowired
     private ArchiveSyncService archiveSyncService;
@@ -110,6 +114,8 @@ public class AuthController {
         // 管理员标记：超管或命中管理员角色（角色编码清单见 RolePermissionService），
         // 与 @RequireAdmin 后端校验同一判定，避免"前端可编辑、后端 403"
         vo.setAdmin(rolePermissionService.isAdmin(user));
+        // 数据范围标记：命中麻塘湖部门 / 角色时返回 "mth"，供前端收敛灌区 Tab / 数据展示
+        vo.setDataScope(dataScopeService.currentScope());
         return vo;
     }
 }

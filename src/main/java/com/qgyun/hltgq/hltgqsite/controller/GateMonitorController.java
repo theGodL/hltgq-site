@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.entity.GateMonitor;
 import com.qgyun.hltgq.hltgqsite.mapper.GateMonitorMapper;
 import com.qgyun.hltgq.hltgqsite.service.GateMonitorService;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -37,12 +39,29 @@ public class GateMonitorController {
     @Autowired
     private GateMonitorService gateMonitorService;
 
+    @Autowired
+    private DataScopeService dataScopeService;
+
     /**
      * 有闸门数据的站点列表（返回 site + siteName）
      */
     @GetMapping("/sites")
     public List<GateMonitor> sites() {
-        return gateMonitorMapper.selectGateSites();
+        List<GateMonitor> sites = gateMonitorMapper.selectGateSites();
+        if (!dataScopeService.isMthScoped()) {
+            return sites;
+        }
+        // 数据范围收口：麻塘湖范围登录人只返回麻塘湖站点
+        List<GateMonitor> scoped = new ArrayList<>();
+        if (sites != null) {
+            for (GateMonitor site : sites) {
+                if (site != null && (dataScopeService.isMthSiteKey(site.getSite())
+                        || dataScopeService.isMthSiteKey(site.getStcd()))) {
+                    scoped.add(site);
+                }
+            }
+        }
+        return scoped;
     }
 
     /**
@@ -50,6 +69,7 @@ public class GateMonitorController {
      */
     @GetMapping("/gates")
     public List<String> gates(@RequestParam String siteId) {
+        dataScopeService.assertStationVisible(siteId);
         return gateMonitorMapper.selectGatesBySite(siteId);
     }
 
@@ -58,6 +78,7 @@ public class GateMonitorController {
      */
     @GetMapping("/devices")
     public List<GateDeviceVO> devices(@RequestParam String siteId) {
+        dataScopeService.assertStationVisible(siteId);
         return gateMonitorMapper.selectDevicesBySite(siteId);
     }
 
@@ -74,6 +95,7 @@ public class GateMonitorController {
                                     @RequestParam(defaultValue = "") List<String> gateNos,
                                     @RequestParam String startTime,
                                     @RequestParam String endTime) {
+        dataScopeService.assertStationVisible(siteId);
         List<String> filtered = (gateNos.size() == 1 && gateNos.get(0).isEmpty())
                 ? Collections.emptyList() : gateNos;
         return gateMonitorMapper.selectHourlyAggregated(siteId, filtered, startTime, endTime);
@@ -100,7 +122,8 @@ public class GateMonitorController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(required = false) String zone) {
-        return gateMonitorService.monitoring(site, canalId, startTime, endTime, zone);
+        return gateMonitorService.monitoring(site, canalId, startTime, endTime,
+                dataScopeService.enforceZone(zone));
     }
 
     /**
@@ -132,6 +155,7 @@ public class GateMonitorController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size) {
+        dataScopeService.assertStationVisible(siteId);
         return gateMonitorService.history(siteId, type, startTime, endTime, page, size);
     }
 
@@ -148,6 +172,7 @@ public class GateMonitorController {
     public List<Map<String, Object>> messages(
             @RequestParam String siteId,
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime tm) {
+        dataScopeService.assertStationVisible(siteId);
         return gateMonitorService.messages(siteId, tm);
     }
 
@@ -162,6 +187,10 @@ public class GateMonitorController {
     @GetMapping("/station-water-level")
     public List<GateStationWaterLevelVO> stationWaterLevel(
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm") LocalDateTime time) {
+        // 固定七站均为花凉亭灌区站，麻塘湖范围登录人不可见
+        if (dataScopeService.isMthScoped()) {
+            return Collections.emptyList();
+        }
         return gateMonitorService.stationWaterLevel(time);
     }
 
@@ -178,6 +207,7 @@ public class GateMonitorController {
     public GateCumulativeFlowVO cumulativeFlow(
             @RequestParam String siteId,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime monthStart) {
+        dataScopeService.assertStationVisible(siteId);
         return gateMonitorService.cumulativeFlow(siteId, monthStart);
     }
 
@@ -194,6 +224,7 @@ public class GateMonitorController {
     public List<GateMonthCumulativeFlowVO> monthlyCumulativeFlow(
             @RequestParam String siteId,
             @RequestParam(defaultValue = "12") int months) {
+        dataScopeService.assertStationVisible(siteId);
         return gateMonitorService.monthlyCumulativeFlow(siteId, months);
     }
 
@@ -208,6 +239,7 @@ public class GateMonitorController {
      */
     @PostMapping("/recall")
     public Map<String, Object> recall(@RequestBody(required = false) List<String> stcds) {
+        dataScopeService.assertNotMthScoped("无权操作花凉亭闸站召测");
         log.info("收到闸站召测请求：stcds={}", stcds);
         return gateMonitorService.recallStations(stcds);
     }
@@ -221,6 +253,7 @@ public class GateMonitorController {
      */
     @GetMapping("/recall-status")
     public Map<String, Object> recallStatus() {
+        dataScopeService.assertNotMthScoped("无权操作花凉亭闸站召测");
         log.info("收到闸站召测状态查询（刷新恢复）");
         return gateMonitorService.recallStatus();
     }
@@ -233,6 +266,7 @@ public class GateMonitorController {
      */
     @PostMapping("/recall-confirm")
     public Map<String, Object> recallConfirm() {
+        dataScopeService.assertNotMthScoped("无权操作花凉亭闸站召测");
         log.info("收到闸站召测确认复位");
         return gateMonitorService.recallConfirm();
     }

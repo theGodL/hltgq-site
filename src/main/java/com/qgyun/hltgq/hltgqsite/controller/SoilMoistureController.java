@@ -1,7 +1,9 @@
 package com.qgyun.hltgq.hltgqsite.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.service.SoilMoistureService;
+import com.qgyun.hltgq.hltgqsite.service.StationSiteService;
 import com.qgyun.hltgq.hltgqsite.vo.SoilMoistureTrendVO;
 import com.qgyun.hltgq.hltgqsite.vo.SoilMoistureVO;
 import com.qgyun.hltgq.hltgqsite.vo.StationSiteVO;
@@ -27,6 +29,12 @@ public class SoilMoistureController {
     @Autowired
     private SoilMoistureService soilMoistureService;
 
+    @Autowired
+    private DataScopeService dataScopeService;
+
+    @Autowired
+    private StationSiteService stationSiteService;
+
     /**
      * 墒情监测-首页（每站点最新一条）
      * <p>包含站点名称、站点编号、时间、10/20/30/40/50/60/80/100 厘米含水量。
@@ -45,7 +53,8 @@ public class SoilMoistureController {
             @RequestParam(required = false) String canalId,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate date,
             @RequestParam(required = false) String zone) {
-        return soilMoistureService.monitoring(ValueConvertUtils.split(stcds, ","), canalId, date, zone);
+        return soilMoistureService.monitoring(ValueConvertUtils.split(stcds, ","), canalId, date,
+                dataScopeService.enforceZone(zone));
     }
 
     /**
@@ -64,6 +73,7 @@ public class SoilMoistureController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(required = false, defaultValue = "hour") String granularity) {
+        dataScopeService.assertStationVisible(stcd);
         return soilMoistureService.trend(stcd, startTime, endTime, granularity);
     }
 
@@ -84,6 +94,7 @@ public class SoilMoistureController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size) {
+        dataScopeService.assertStationVisible(stcd);
         return soilMoistureService.history(stcd, startTime, endTime, page, size);
     }
 
@@ -92,6 +103,9 @@ public class SoilMoistureController {
      */
     @GetMapping("/sites")
     public List<StationSiteVO> sites() {
-        return soilMoistureService.sites();
+        List<StationSiteVO> sites = soilMoistureService.sites();
+        // 数据范围收口：麻塘湖部门/角色登录人只返回麻塘湖站点
+        return dataScopeService.isMthScoped()
+                ? stationSiteService.filterByZone(sites, DataScopeService.SCOPE_MTH) : sites;
     }
 }

@@ -9,6 +9,7 @@
 <script src="./lib/xlsx.full.min.js"></script>
 <script src="./lib/monitor-export.js"></script>
 <script src="./lib/message-viewer.js"></script>
+<script src="./lib/scope-guard.js?v=2026122601"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;max-width:100%;overflow:hidden}
@@ -1085,8 +1086,21 @@ table.data-table td.left,table.data-table th.left{text-align:left !important}
     });
   });
 
-  ZONES.hlt.loaded = true; // 初始 Tab 由下方直接加载，无需懒加载
-  loadSites('hlt').then(loadMonitoring);
+  // 数据范围：麻塘湖部门/角色登录人只保留「麻塘湖灌区」Tab 并只加载麻塘湖数据
+  HltScope.isMth().then(function (mthScoped) {
+    if (mthScoped) {
+      HltScope.showMthOnlyTabs();
+      activeZone = 'mth';
+      state = ZONES.mth;
+      ZONES.mth.loaded = true;
+      loadSites('mth').then(function () {
+        if (activeZone === 'mth') loadMonitoring();
+      });
+    } else {
+      ZONES.hlt.loaded = true; // 初始 Tab 由下方直接加载，无需懒加载
+      loadSites('hlt').then(loadMonitoring);
+    }
+  });
 })();
 </script>
 <script src="./lib/date-placeholder.js"></script>

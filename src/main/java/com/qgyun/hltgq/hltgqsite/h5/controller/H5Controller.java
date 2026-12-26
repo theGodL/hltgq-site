@@ -1,5 +1,6 @@
 package com.qgyun.hltgq.hltgqsite.h5.controller;
 
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.auth.UnauthorizedException;
 import com.qgyun.hltgq.hltgqsite.auth.UserContext;
 import com.qgyun.hltgq.hltgqsite.auth.UserContextHolder;
@@ -43,6 +44,9 @@ public class H5Controller {
     private final MessageService messageService;
     private final H5PatrolScheduleService patrolScheduleService;
     private final H5WaterResourceService waterResourceService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private DataScopeService dataScopeService;
 
     public H5Controller(H5StatService statService, MessageService messageService,
                         H5PatrolScheduleService patrolScheduleService,
@@ -133,6 +137,14 @@ public class H5Controller {
     public WaterResourceOverviewVO waterResourceOverview(
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
+        // 数据范围收口：麻塘湖部门/角色登录人不返回四县水资源分配/灌溉统计（属花凉亭灌区全口径）
+        if (dataScopeService.isMthScoped()) {
+            WaterResourceOverviewVO empty = new WaterResourceOverviewVO();
+            empty.setAllocationList(java.util.Collections.emptyList());
+            empty.setCountyDetails(java.util.Collections.emptyList());
+            empty.setIrrigationStats(null);
+            return empty;
+        }
         return waterResourceService.overview(startDate, endDate);
     }
 

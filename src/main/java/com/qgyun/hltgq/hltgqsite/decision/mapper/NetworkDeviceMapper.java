@@ -18,7 +18,7 @@ public interface NetworkDeviceMapper {
      * 列别名与 NetworkDeviceVO.Device 属性同名自动映射（map-underscore-to-camel-case=false）。
      * statusFrom：device = 取设备表 status，site = 设备 status 为空回退站点档案 zebpsu。
      */
-    @Select("SELECT d.id, d.name, d.type, " +
+    @Select("SELECT d.id, d.name, d.type, d.site AS site, " +
             "COALESCE(NULLIF(d.status, ''), s.zebpsu) AS status, " +
             "CASE WHEN d.status IS NULL OR d.status = '' THEN 'site' ELSE 'device' END AS \"statusFrom\" " +
             "FROM \"qixiao-apaas\".\"t_auto_hltgq_water_device\" d " +

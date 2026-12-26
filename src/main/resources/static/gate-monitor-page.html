@@ -10,6 +10,7 @@
 <script src="./lib/station-sort.js"></script>
 <script src="./lib/xlsx.full.min.js"></script>
 <script src="./lib/monitor-export.js"></script>
+<script src="./lib/scope-guard.js?v=2026122601"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:#f0f2f5;color:#333;font-size:14px}
@@ -3129,12 +3130,23 @@ async function init() {
   $('mth-tbl-body').addEventListener('click', onMthTableClick);
   bindAsyncClick($('dc-save-btn'), saveDischarge);
   renderMthEmpty();
-  await loadDischargeEditable();
-  await loadGateSites();
+  // 数据范围：麻塘湖部门/角色登录人只保留「麻塘湖灌区」Tab 并只加载麻塘湖数据
+  const mthScoped = await HltScope.isMth();
+  if (mthScoped) {
+    HltScope.showMthOnlyTabs();
+  }
+  if (!mthScoped) {
+    await loadDischargeEditable();
+    await loadGateSites();
+  }
   // 渠系树侧边栏：与主数据并行加载，失败不阻塞正文（按灌区 Tab 分区展示）
   loadCanalTree();
   syncCanalSide();
-  await loadList();
+  if (mthScoped) {
+    ensureMthLoaded();
+  } else {
+    await loadList();
+  }
   // 站点排序（Tab 栏右侧入口）：保存后按新顺序重载站点下拉与列表；麻塘湖灌区数据未接入，该 Tab 下不显示入口
   StationSort.mount({
     type: 'gate',

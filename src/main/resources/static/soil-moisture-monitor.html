@@ -11,6 +11,7 @@
 <script src="./lib/xlsx.full.min.js"></script>
 <script src="./lib/monitor-export.js"></script>
 <script src="./lib/message-viewer.js"></script>
+<script src="./lib/scope-guard.js?v=2026122601"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:#f0f2f5;color:#333;font-size:14px}
@@ -1462,12 +1463,23 @@ async function init() {
   bindModal();
   bindDistrictTabs();
   bindCanalTree();
-  await loadMoistureSites('hlt');
+  renderMthEmpty();
+  // 数据范围：麻塘湖部门/角色登录人只保留「麻塘湖灌区」Tab 并只加载麻塘湖数据
+  const mthScoped = await HltScope.isMth();
+  if (mthScoped) {
+    HltScope.showMthOnlyTabs();
+  }
+  if (!mthScoped) {
+    await loadMoistureSites('hlt');
+  }
   // 渠系树侧边栏：与主数据并行加载，失败不阻塞正文（按灌区 Tab 分区展示）
   loadCanalTree();
   syncCanalSide();
-  await loadList('hlt');
-  renderMthEmpty();
+  if (mthScoped) {
+    ensureMthLoaded();
+  } else {
+    await loadList('hlt');
+  }
   // 站点排序（Tab 栏右侧入口）：保存后按新顺序重载设备下拉与列表；麻塘湖 Tab 不显示入口
   StationSort.mount({
     type: 'moisture',

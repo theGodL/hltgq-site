@@ -12,6 +12,7 @@
 <script src="./lib/reservoir-capacity.js"></script>
 <script src="./lib/station-sort.js"></script>
 <script src="./lib/message-viewer.js"></script>
+<script src="./lib/scope-guard.js?v=2026122601"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:#f0f2f5;color:#333;font-size:14px}
@@ -2592,12 +2593,22 @@ async function init() {
   initPeriodCks();
   initResCks();
   initYearsMonth();
+  // 数据范围：麻塘湖部门/角色登录人只保留「麻塘湖灌区」Tab 并只加载麻塘湖数据
+  const mthScoped = await HltScope.isMth();
+  if (mthScoped) {
+    HltScope.showMthOnlyTabs();
+  }
   // 渠系树侧边栏：与主数据并行加载，失败不阻塞正文（按灌区 Tab 分区展示）
   loadCanalTree();
   syncCanalSide();
-  // 默认 Tab = 花凉亭水库（水情表进页即取数）；灌区闸前/闸后水位在首次切入「花凉亭灌区」Tab 时加载
-  S.resLoaded = true;
-  await loadResData();
+  if (mthScoped) {
+    await ensureMthSites();
+    await mthQuery();
+  } else {
+    // 默认 Tab = 花凉亭水库（水情表进页即取数）；灌区闸前/闸后水位在首次切入「花凉亭灌区」Tab 时加载
+    S.resLoaded = true;
+    await loadResData();
+  }
   // 站点排序（一个按钮、一个抽屉）：范围随主 Tab 切换，抽屉只列本范围站点 ——
   // 花凉亭水库 = 水位站组（waterLevel：河道/水库水情表、日时段水情表、水情简报、多年同期水情共用），
   // 花凉亭灌区 = 闸站组（gate：与闸门监测页共用）；因水库位于上游，水位站组（水库）恒在闸站组（灌区）上面。

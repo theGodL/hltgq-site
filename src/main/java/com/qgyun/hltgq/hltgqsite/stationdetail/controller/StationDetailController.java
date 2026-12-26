@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.stationdetail.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
 import com.qgyun.hltgq.hltgqsite.stationdetail.service.StationDetailService;
 import com.qgyun.hltgq.hltgqsite.stationdetail.vo.DeviceVO;
@@ -36,6 +37,9 @@ public class StationDetailController {
     @Autowired
     private StationDetailService stationDetailService;
 
+    @Autowired
+    private DataScopeService dataScopeService;
+
     /**
      * 基础信息聚合：站点档案 + 闸口数量 + 供电/网络（电压表、报文表最新）+ 视频通道
      * + 站点介绍/操作规程（档案富文本解包为 HTML）+ 闸门图片（文件服务签名地址），
@@ -46,6 +50,7 @@ public class StationDetailController {
      */
     @GetMapping("/basic")
     public StationBasicVO basic(@RequestParam String stationId, HttpServletRequest request) {
+        dataScopeService.assertStationVisible(stationId);
         return stationDetailService.basic(stationId, request);
     }
 
@@ -67,6 +72,7 @@ public class StationDetailController {
             @RequestParam(required = false) String hasIssue,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size) {
+        dataScopeService.assertStationVisible(stationId);
         return stationDetailService.patrolPage(stationId, date, person, result, hasIssue, page, size);
     }
 
@@ -99,6 +105,7 @@ public class StationDetailController {
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size) {
+        dataScopeService.assertStationVisible(stationId);
         return stationDetailService.issuePage(stationId, date, finder, handle, status, page, size);
     }
 
@@ -112,6 +119,7 @@ public class StationDetailController {
             @RequestParam String stationId,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size) {
+        dataScopeService.assertStationVisible(stationId);
         return stationDetailService.orderPage(stationId, page, size);
     }
 
@@ -133,6 +141,7 @@ public class StationDetailController {
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size) {
+        dataScopeService.assertStationVisible(stationId);
         return stationDetailService.devicePage(stationId, code, name, type, status, page, size);
     }
 
@@ -143,6 +152,7 @@ public class StationDetailController {
      */
     @GetMapping("/options")
     public StationOptionsVO options(@RequestParam String stationId) {
+        dataScopeService.assertStationVisible(stationId);
         return stationDetailService.options(stationId);
     }
 

@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.service.IrrigationWaterLevelService;
 import com.qgyun.hltgq.hltgqsite.vo.IrrigationWaterLevelChartVO;
 import com.qgyun.hltgq.hltgqsite.vo.IrrigationWaterLevelHistoryVO;
@@ -29,6 +30,9 @@ public class IrrigationWaterLevelController {
     @Autowired
     private IrrigationWaterLevelService irrigationWaterLevelService;
 
+    @Autowired
+    private DataScopeService dataScopeService;
+
     /**
      * 分页查询灌区水位数据
      *
@@ -52,7 +56,8 @@ public class IrrigationWaterLevelController {
             @RequestParam(required = false) String zone,
             @RequestParam(required = false) String canalId) {
         return irrigationWaterLevelService.page(
-                new Page<>(page, size), stcd, startTime, endTime, zone, canalId);
+                new Page<>(page, size), stcd, startTime, endTime,
+                dataScopeService.enforceZone(zone), canalId);
     }
 
     /**
@@ -67,6 +72,7 @@ public class IrrigationWaterLevelController {
         LocalDateTime now = LocalDateTime.now().withMinute(0).withSecond(0).withNano(0);
         if (endTime == null) endTime = now;
         if (startTime == null) startTime = now.minusDays(7);
+        dataScopeService.assertStationVisible(stcd);
         return irrigationWaterLevelService.waterLevelChart(stcd, startTime, endTime);
     }
 
@@ -90,6 +96,7 @@ public class IrrigationWaterLevelController {
         }
         if (endTime == null) endTime = now;
         if (startTime == null) startTime = endTime.minusDays(7);
+        dataScopeService.assertStationVisible(stcd);
         return irrigationWaterLevelService.waterLevelTrend(stcd, startTime, endTime, granularity);
     }
 
@@ -112,6 +119,7 @@ public class IrrigationWaterLevelController {
         LocalDateTime now = LocalDateTime.now().withMinute(0).withSecond(0).withNano(0);
         if (endTime == null) endTime = now;
         if (startTime == null) startTime = now.minusDays(7);
+        dataScopeService.assertStationVisible(stcd);
         return irrigationWaterLevelService.waterLevelHistory(stcd, startTime, endTime, page, size);
     }
 }

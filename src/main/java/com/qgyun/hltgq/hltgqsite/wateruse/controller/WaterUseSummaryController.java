@@ -1,5 +1,6 @@
 package com.qgyun.hltgq.hltgqsite.wateruse.controller;
 
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.wateruse.service.WaterUseSummaryService;
 import com.qgyun.hltgq.hltgqsite.wateruse.vo.WaterUseFeeCollectionVO;
 import com.qgyun.hltgq.hltgqsite.wateruse.vo.WaterUseReportRowVO;
@@ -29,6 +30,9 @@ public class WaterUseSummaryController {
     @Autowired
     private WaterUseSummaryService waterUseSummaryService;
 
+    @Autowired
+    private DataScopeService dataScopeService;
+
     /**
      * 用水总结报表：按 dimension 归桶（month=月 / season=灌季 / year=年）。
      *
@@ -52,6 +56,15 @@ public class WaterUseSummaryController {
      */
     @GetMapping("/fee-collection")
     public WaterUseFeeCollectionVO feeCollection(@RequestParam(required = false) Integer year) {
+        // 数据范围收口：麻塘湖部门/角色登录人不返回花凉亭灌区四县水费收缴统计
+        if (dataScopeService.isMthScoped()) {
+            WaterUseFeeCollectionVO empty = new WaterUseFeeCollectionVO();
+            empty.setYear(year != null ? year : java.time.LocalDate.now().getYear());
+            empty.setRegions(java.util.Collections.emptyList());
+            empty.setMonths(java.util.Collections.emptyList());
+            empty.setYears(java.util.Collections.emptyList());
+            return empty;
+        }
         return waterUseSummaryService.feeCollection(year);
     }
 }

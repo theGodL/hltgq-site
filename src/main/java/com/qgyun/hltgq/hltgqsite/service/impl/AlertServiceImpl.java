@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.mapper.AlertMapper;
 import com.qgyun.hltgq.hltgqsite.service.AlertService;
 import com.qgyun.hltgq.hltgqsite.vo.AlertPageVO;
@@ -8,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -19,6 +21,9 @@ public class AlertServiceImpl implements AlertService {
 
     @Autowired
     private AlertMapper alertMapper;
+
+    @Autowired
+    private DataScopeService dataScopeService;
 
     @Override
     public Page<AlertPageVO> alertPage(String siteId, String siteName, String deviceName, String type, String siteType,
@@ -38,9 +43,23 @@ public class AlertServiceImpl implements AlertService {
         // 非法值视为不筛选
         String siteTypeFilter = translateSiteType(siteType);
 
+        // 数据范围收口：麻塘湖部门/角色登录人只查询麻塘湖站点告警
+        List<String> scopeSiteKeys = null;
+        if (dataScopeService.isMthScoped()) {
+            java.util.Set<String> keys = dataScopeService.mthSiteKeys();
+            if (keys == null || keys.isEmpty()) {
+                Page<AlertPageVO> empty = new Page<>(page, size);
+                empty.setTotal(0);
+                empty.setRecords(Collections.emptyList());
+                return empty;
+            }
+            scopeSiteKeys = new ArrayList<>(keys);
+        }
+
         // 查询总数
         long total = alertMapper.selectAlertCount(
-                siteId, siteName, deviceName, typeOverlimit, typeOther, siteTypeFilter, startTime, endTime);
+                siteId, siteName, deviceName, typeOverlimit, typeOther, siteTypeFilter, scopeSiteKeys,
+                startTime, endTime);
 
         Page<AlertPageVO> result = new Page<>(page, size);
         result.setTotal(total);
@@ -54,7 +73,8 @@ public class AlertServiceImpl implements AlertService {
         int offset = (int) ((page - 1) * size);
         int limit = (int) size;
         List<AlertPageVO> records = alertMapper.selectAlertPage(
-                siteId, siteName, deviceName, typeOverlimit, typeOther, siteTypeFilter, startTime, endTime, limit, offset);
+                siteId, siteName, deviceName, typeOverlimit, typeOther, siteTypeFilter, scopeSiteKeys,
+                startTime, endTime, limit, offset);
         result.setRecords(records);
 
         return result;
