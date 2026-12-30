@@ -48,6 +48,9 @@ public class AuthInterceptor implements HandlerInterceptor {
     @Autowired
     private RolePermissionService rolePermissionService;
 
+    @Autowired
+    private com.qgyun.hltgq.hltgqsite.perm.PermGrantService permGrantService;
+
     /** 代码固定白名单（不受配置影响） */
     private static final Set<String> FIXED_WHITE_LIST = new HashSet<>(Arrays.asList(
             "/auth/login",
@@ -78,7 +81,11 @@ public class AuthInterceptor implements HandlerInterceptor {
                 return true;
             }
             UserContextHolder.set(user);
-            return checkAdminPermission(request, response, handler, relativePath, user);
+            boolean ok = checkAdminPermission(request, response, handler, relativePath, user);
+            if (ok) {
+                ok = checkPermPermission(request, response, handler, relativePath, user);
+            }
+            return ok;
         } catch (UnauthorizedException e) {
             log.warn("未登录或会话无效：{} {} - {}", request.getMethod(), relativePath, e.getMessage());
             handleUnauthorized(request, response);
@@ -123,6 +130,42 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         } catch (Exception e) {
             log.error("权限判定服务不可用：{} {} - {}", request.getMethod(), relativePath, e.getMessage());
+            writeJson(response, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
+                    "{\"code\":503,\"message\":\"权限服务不可用，请稍后重试\"}");
+            return false;
+        }
+    }
+
+    /**
+     * 按钮权限点校验：方法/类标注 @RequirePerm 的接口，校验当前登录人是否拥有对应权限点
+     * （t_apaas_auth_page.comps 中 key=权限点编码且 allow=true），非管理员缺少权限点返回 403。
+     * <p>权限判定服务异常时不降级放行，返回 503（与登录鉴权同策略）。
+     */
+    private boolean checkPermPermission(HttpServletRequest request, HttpServletResponse response,
+                                        Object handler, String relativePath, UserContext user) throws Exception {
+        HandlerMethod handlerMethod = (HandlerMethod) handler;
+        RequirePerm requirePerm = handlerMethod.getMethodAnnotation(RequirePerm.class);
+        if (requirePerm == null) {
+            requirePerm = handlerMethod.getBeanType().getAnnotation(RequirePerm.class);
+        }
+        if (requirePerm == null || user == null) {
+            return true;
+        }
+        try {
+            if (rolePermissionService.isAdmin(user)) {
+                return true;
+            }
+            java.util.Set<String> points = permGrantService.pointsOfUser(user.getUserId());
+            if (points != null && points.contains(requirePerm.value())) {
+                return true;
+            }
+            log.warn("缺少权限点：{} {} userId={} require={}", request.getMethod(), relativePath,
+                    user.getUserId(), requirePerm.value());
+            writeJson(response, HttpServletResponse.SC_FORBIDDEN,
+                    "{\"code\":403,\"message\":\"无操作权限（缺少权限点 " + requirePerm.value() + "）\"}");
+            return false;
+        } catch (Exception e) {
+            log.error("权限点判定服务不可用：{} {} - {}", request.getMethod(), relativePath, e.getMessage());
             writeJson(response, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
                     "{\"code\":503,\"message\":\"权限服务不可用，请稍后重试\"}");
             return false;

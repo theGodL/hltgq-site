@@ -221,6 +221,7 @@ td.empty:hover{background:transparent}
 .toast.show{opacity:1}
 .toast.err{color:var(--el-color-danger)}
 </style>
+<script src="perm.js"></script>
 </head>
 <body>
 <div class="page-wrap">
@@ -242,7 +243,7 @@ td.empty:hover{background:transparent}
 
   <div class="panel">
     <div class="panel-hd">
-      <button class="btn btn-primary" id="btn-add">
+      <button class="btn btn-primary" id="btn-add" data-perm="threshold:edit">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>新增
       </button>
     </div>
@@ -333,7 +334,7 @@ td.empty:hover{background:transparent}
   </div>
   <div class="drawer-ft">
     <button class="btn btn-default" id="btn-cancel">取消</button>
-    <button class="btn btn-primary" id="btn-save">保存</button>
+    <button class="btn btn-primary" id="btn-save" data-perm="threshold:edit">保存</button>
   </div>
 </aside>
 
@@ -344,7 +345,7 @@ td.empty:hover{background:transparent}
     <div class="mbox-bd" id="confirm-text"></div>
     <div class="mbox-ft">
       <button class="btn btn-default" id="confirm-cancel">取消</button>
-      <button class="btn btn-danger" id="confirm-ok">删除</button>
+      <button class="btn btn-danger" id="confirm-ok" data-perm="threshold:delete">删除</button>
     </div>
   </div>
 </div>
@@ -568,7 +569,14 @@ function emptyRow(text, plain) {
 
 /** 操作列图标按钮：18px 图标 + 32×32 热区；tooltip 由 data-tip 生成（不再叠加原生 title） */
 function actBtn(act, tip, icon, id, danger) {
+  // 按钮级权限：编辑 threshold:edit / 删除 threshold:delete，无权不渲染（SDK 加载后还会按 data-perm 扫描隐藏一次）
+  var permMap = { 'edit': 'threshold:edit', 'del': 'threshold:delete' };
+  var permCode = permMap[act] || '';
+  if (permCode && window.HltPerm && window.HltPerm.ready && !window.HltPerm.has(permCode)) {
+    return '';
+  }
   return '<button class="act-btn' + (danger ? ' danger' : '') + '"' +
+    (permCode ? ' data-perm="' + permCode + '"' : '') +
     ' data-act="' + act + '" data-id="' + esc(id) + '"' +
     ' data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + icon + '</button>';
 }

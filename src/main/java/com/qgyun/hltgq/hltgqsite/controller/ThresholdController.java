@@ -100,6 +100,7 @@ public class ThresholdController {
      * @return 保存后的记录（字典翻译后的完整字段）
      */
     @PostMapping
+    @com.qgyun.hltgq.hltgqsite.auth.RequirePerm("threshold:edit")
     public ThresholdVO create(@RequestBody ThresholdSaveVO body) {
         log.info("收到阈值新增请求：site={}，type={}，indicator={}，alarmDir={}，threshold={}，thresholdDown={}",
                 body == null ? null : body.getSite(), body == null ? null : body.getType(),
@@ -115,6 +116,7 @@ public class ThresholdController {
      * @return 保存后的记录
      */
     @PutMapping("/{id}")
+    @com.qgyun.hltgq.hltgqsite.auth.RequirePerm("threshold:edit")
     public ThresholdVO update(@PathVariable String id, @RequestBody ThresholdSaveVO body) {
         log.info("收到阈值编辑请求：id={}，alarmDir={}，threshold={}，thresholdDown={}",
                 id, body == null ? null : body.getAlarmDir(), body == null ? null : body.getThreshold(),
@@ -126,6 +128,7 @@ public class ThresholdController {
      * 删除阈值：删除后该站点该类型（该指标）不再告警。
      */
     @DeleteMapping("/{id}")
+    @com.qgyun.hltgq.hltgqsite.auth.RequirePerm("threshold:delete")
     public Map<String, Object> delete(@PathVariable String id) {
         log.info("收到阈值删除请求：id={}", id);
         thresholdService.delete(id);
