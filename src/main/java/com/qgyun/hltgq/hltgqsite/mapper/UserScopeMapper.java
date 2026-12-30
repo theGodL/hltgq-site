@@ -58,9 +58,10 @@ public interface UserScopeMapper {
         public String getRoleName() { return roleName; }
     }
 
-    /** 按菜单 url 检索平台菜单 id（页面访问权判定用；config_json 含 url 字段即命中） */
+    /** 按菜单 url 检索平台菜单 id（页面访问权判定用；config_json 含 url 字段即命中）
+     *  ⚠️ KingbaseES 下绑定参数参与 || 拼接会被按布尔解释（恒真/静默失效），必须用 concat() */
     @Select("SELECT m.\"id\" FROM \"qixiao-apaas\".\"t_apaas_sys_menu\" m " +
             "WHERE m.\"corp_code\" = 'hltgq' AND m.\"type\" = '#LINK#' AND m.\"use_status\" = '#ENABLED#' " +
-            "AND m.\"config_json\" LIKE '%' || #{url} || '%'")
+            "AND m.\"config_json\" LIKE concat('%', #{url}, '%')")
     List<String> selectMenuIdsByUrlLike(@Param("url") String url);
 }
