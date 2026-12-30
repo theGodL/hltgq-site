@@ -36,10 +36,6 @@ public class PermGrantService {
     /** 页面授权缓存版本号 key（与 system 共用，保存权限后 INCR） */
     public static final String PAGE_VERSION_KEY = "qx.auth.page.version";
 
-    /** 启用页面访问过滤的角色编码（与 system 菜单授权过滤同口径，逗号分隔） */
-    @Value("${auth.page-access-filter-role-codes:MTH}")
-    private String pageAccessFilterRoleCodes;
-
     private static final Duration CACHE_TTL = Duration.ofMinutes(5);
 
     @Autowired
@@ -86,9 +82,9 @@ public class PermGrantService {
     }
 
     /**
-     * 页面访问权判定（perm.js 无权遮罩）：path 匹配平台菜单 url，
-     * 启用授权过滤的角色（默认 MTH）仅允许访问其页面授权（allow=true）登记过的菜单页面。
-     * 管理员 / 未启用过滤角色 / 菜单未登记的页面 → 可访问。
+     * 页面访问权判定（perm.js 无权遮罩）——通用机制：path 匹配平台菜单 url，
+     * 按登录人**全部角色**页面授权的**交集（最严格）**判定。管理员 / 无角色兜底 / 菜单未登记的页面 → 可访问。
+     * <p>未配置授权的角色贡献空集 → 持有者访问任何已登记菜单页面均被遮罩（需先配置权限）。
      */
     public boolean pageAccessible(String userId, String path) {
         if (rolePermissionService.isSystemAdmin(userId)) {
@@ -99,24 +95,17 @@ public class PermGrantService {
             if (roles == null || roles.isEmpty()) {
                 return true;
             }
-            Set<String> filterCodes = new HashSet<>();
-            for (String part : (pageAccessFilterRoleCodes == null ? "" : pageAccessFilterRoleCodes).split(",")) {
-                String v = part.trim();
-                if (!v.isEmpty()) {
-                    filterCodes.add(v);
-                }
-            }
-            boolean enterFilter = false;
-            Set<String> allowedPages = new HashSet<>();
+            Set<String> intersection = null;
             for (UserScopeMapper.UserRoleRow role : roles) {
-                if (!filterCodes.contains(role.getRoleCode())) {
-                    continue;
+                Set<String> allow = allowPageIdsOfRole(role.getRoleId());
+                if (intersection == null) {
+                    intersection = new HashSet<>(allow);
+                } else {
+                    intersection.retainAll(allow);
                 }
-                enterFilter = true;
-                allowedPages.addAll(allowPageIdsOfRole(role.getRoleId()));
             }
-            if (!enterFilter) {
-                return true;
+            if (intersection == null || intersection.isEmpty()) {
+                return false;
             }
             String trimmed = path == null ? "" : path.trim();
             List<String> menuIds = userScopeMapper.selectMenuIdsByUrlLike(trimmed);
@@ -125,7 +114,7 @@ public class PermGrantService {
                 return true;
             }
             for (String menuId : menuIds) {
-                if (allowedPages.contains(menuId)) {
+                if (intersection.contains(menuId)) {
                     return true;
                 }
             }
