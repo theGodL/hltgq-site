@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.qgyun.hltgq.hltgqsite.auth.RolePermissionService;
+import com.qgyun.hltgq.hltgqsite.auth.UserContext;
+import com.qgyun.hltgq.hltgqsite.auth.UserContextHolder;
 import com.qgyun.hltgq.hltgqsite.mapper.AuthPagePermMapper;
 import com.qgyun.hltgq.hltgqsite.mapper.PermPointMapper;
 import com.qgyun.hltgq.hltgqsite.mapper.UserScopeMapper;
@@ -89,6 +91,14 @@ public class PermGrantService {
     public boolean pageAccessible(String userId, String path) {
         if (rolePermissionService.isSystemAdmin(userId)) {
             return true;
+        }
+        // 平台超管豁免（superAdmin 标记不经角色判定）
+        UserContext user = UserContextHolder.currentUser();
+        if (user != null) {
+            String superAdmin = user.getSuperAdmin();
+            if ("true".equalsIgnoreCase(superAdmin) || "1".equals(superAdmin)) {
+                return true;
+            }
         }
         try {
             List<UserScopeMapper.UserRoleRow> roles = userScopeMapper.selectUserRoleRows(userId);

@@ -89,6 +89,9 @@
       });
   }
 
+  /** 接口基址（与手写页面约定一致：Nginx 按 /hltgq-site 前缀路由到本服务） */
+  var API_BASE = '/hltgq-site';
+
   function finish() {
     HltPerm.ready = true;
     var cbs = HltPerm._callbacks;
@@ -104,7 +107,7 @@
     }
     HltPerm._started = true;
     // 权限点集合（失败按空集处理：未注册按钮不受控，页面按钮全可见）
-    var pointsTask = fetchJson('/auth/perm/points')
+    var pointsTask = fetchJson(API_BASE + '/auth/perm/points')
       .then(function (body) {
         var arr = body && body.data;
         var points = {};
@@ -117,7 +120,7 @@
       })
       .catch(function () { HltPerm.points = {}; });
     // 页面访问权（失败按可访问处理：不阻塞正常使用）
-    var accessTask = fetchJson('/auth/perm/page-access?path=' + encodeURIComponent(location.pathname))
+    var accessTask = fetchJson(API_BASE + '/auth/perm/page-access?path=' + encodeURIComponent(location.pathname))
       .then(function (body) {
         HltPerm.accessible = !(body && body.data && body.data.accessible === false);
       })

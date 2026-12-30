@@ -50,6 +50,9 @@ public class DataScopeService {
     private ScopeRuleService scopeRuleService;
 
     @Autowired
+    private RolePermissionService rolePermissionService;
+
+    @Autowired
     private StStinfoMapper stStinfoMapper;
 
     @Autowired
@@ -60,11 +63,20 @@ public class DataScopeService {
 
     /**
      * 当前登录人的数据范围：命中受限规则返回 mth / hlt，其余返回 null（不受限）。
+     * 系统管理员豁免（恒返回 null）。
      */
     public String currentScope() {
         UserContext user = UserContextHolder.currentUser();
         if (user == null || !StringUtils.hasText(user.getUserId())) {
             return null;
+        }
+        try {
+            if (rolePermissionService.isAdmin(user)) {
+                return null;
+            }
+        } catch (Exception e) {
+            // 管理员判定异常不阻断数据范围判定（继续走规则），由权限体系自身兜底
+            log.warn("管理员判定异常，数据范围按规则继续: {}", e.getMessage());
         }
         return scopeRuleService.resolveScope(user.getUserId().trim());
     }
