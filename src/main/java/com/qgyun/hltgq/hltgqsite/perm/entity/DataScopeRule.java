@@ -33,9 +33,13 @@ public class DataScopeRule {
     @TableField("\"subject_code\"")
     private String subjectCode;
 
-    /** 数据范围：all / mth / hlt */
+    /** 数据范围：all / mth / hlt / custom（custom 时 config_json 存站点集合） */
     @TableField("\"scope_code\"")
     private String scopeCode;
+
+    /** 自定义配置（scope_code=custom 时：{"stationIds":["档案主键",...]}） */
+    @TableField("\"config_json\"")
+    private String configJson;
 
     /** 是否启用：1=启用 0=停用 */
     @TableField("\"enabled\"")

@@ -91,7 +91,8 @@ public class DataScopeService {
 
     /**
      * 范围参数收口：受限登录人调用带 zone 参数的接口时强制为本范围（忽略前端传参），
-     * 防止麻塘湖登录人切到花凉亭 Tab、花凉亭登录人切到麻塘湖 Tab；其他登录人原样返回。
+     * 防止麻塘湖登录人切到花凉亭 Tab、花凉亭登录人切到麻塘湖 Tab；自定义点位登录人
+     * 强制为 custom:{规则id}（接口侧按规则点位集合过滤）；其他登录人原样返回。
      */
     public String enforceZone(String requestedZone) {
         String scope = currentScope();
@@ -100,6 +101,9 @@ public class DataScopeService {
         }
         if (SCOPE_HLT.equals(scope)) {
             return SCOPE_HLT;
+        }
+        if (scope != null && scope.startsWith(com.qgyun.hltgq.hltgqsite.service.impl.IrrigationScopeServiceImpl.CUSTOM_PREFIX)) {
+            return scope;
         }
         return requestedZone;
     }
@@ -188,7 +192,8 @@ public class DataScopeService {
      */
     private ScopeSites loadScopeSites() {
         String scope = currentScope();
-        String cacheKey = scope == null ? SCOPE_MTH : scope;
+        // 缓存 key 带规则版本号：规则保存（bumpScopeVersion）后站点集合缓存立即失效
+        String cacheKey = scopeRuleService.currentVersion() + ":" + (scope == null ? SCOPE_MTH : scope);
         CachedSites cached = sitesCache.get(cacheKey);
         long now = System.currentTimeMillis();
         if (cached != null && cached.expireAt > now) {
@@ -200,7 +205,7 @@ public class DataScopeService {
             if (cached != null && cached.expireAt > now) {
                 return cached.sites;
             }
-            ScopeSites sites = resolveScopeSites(cacheKey);
+            ScopeSites sites = resolveScopeSites(scope == null ? SCOPE_MTH : scope);
             sitesCache.put(cacheKey, new CachedSites(sites, now + CACHE_TTL_MS));
             return sites;
         }
