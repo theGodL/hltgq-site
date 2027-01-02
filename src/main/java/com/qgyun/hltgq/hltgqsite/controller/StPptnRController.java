@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.metadata.OrderItem;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.entity.StPptnR;
 import com.qgyun.hltgq.hltgqsite.model.util.ApiResultUtils;
 import com.qgyun.hltgq.hltgqsite.service.StPptnRService;
@@ -188,7 +189,7 @@ public class StPptnRController {
      * 数据行保留占位防重投复活；删除的生效方式＝入库前值/基线过滤（见 mq）。
      * <p>管理表单删除请走 /st-pptn-r/manage/delete（含三级护栏确认交互）；本通道为兼容入口，不做级别确认。
      */
-    @RequireAdmin
+    @RequirePerm("stppn:manage")
     @DeleteMapping
     public boolean delete(
             @RequestParam String stcd,
@@ -383,7 +384,7 @@ public class StPptnRController {
      * @param includeDeleted 含已删行（兼容旧交互），默认仅未删行
      * @param deletedOnly    「已删除数据」视图：仅已删行（供恢复/回滚）
      */
-    @RequireAdmin
+    @RequirePerm("stppn:manage")
     @GetMapping("/manage/page")
     public IPage<StPptnR> managePage(
             @RequestParam(defaultValue = "1") long page,
@@ -400,7 +401,7 @@ public class StPptnRController {
      * 删除预检（护栏级别判定，不改数据）：返回 needConfirm/levels/warning，
      * 级别：baseline=命中当前基线行（强化提示）、recent=最近 24h 内、normal=常规（方案 §5.3）。
      */
-    @RequireAdmin
+    @RequirePerm("stppn:manage")
     @PostMapping("/manage/delete-precheck")
     public Map<String, Object> deletePrecheck(
             @RequestParam String stcd,
@@ -414,7 +415,7 @@ public class StPptnRController {
      * <p>adjustValue=随删配补偿的设备偏差（可选；正=多灌、负=少灌、0=设备复位停用补偿），
      * 数据维护页必填提交；与软删同事务，结果在返回体 adjust 键。
      */
-    @RequireAdmin
+    @RequirePerm("stppn:manage")
     @PostMapping("/manage/delete")
     public Map<String, Object> manageDelete(
             @RequestParam String stcd,
@@ -425,7 +426,7 @@ public class StPptnRController {
     }
 
     /** 恢复一行（deleted 翻转 + 审计列刷新；恢复的生效方式同为入库过滤） */
-    @RequireAdmin
+    @RequirePerm("stppn:manage")
     @PostMapping("/manage/restore")
     public Map<String, Object> manageRestore(
             @RequestParam String stcd,

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.OrderItem;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.entity.StRiverR;
 import com.qgyun.hltgq.hltgqsite.service.StRiverRService;
 import com.qgyun.hltgq.hltgqsite.vo.ReservoirRegimeVO;
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 @RestController
 @RequestMapping("/st-river-r")
+@RequirePerm("river:edit")
 public class StRiverRController {
 
     @Autowired

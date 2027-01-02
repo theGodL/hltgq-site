@@ -3,6 +3,7 @@ package com.qgyun.hltgq.hltgqsite.stationdetail.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.stationdetail.service.StationDetailService;
 import com.qgyun.hltgq.hltgqsite.stationdetail.vo.DeviceVO;
 import com.qgyun.hltgq.hltgqsite.stationdetail.vo.IssueRecordVO;
@@ -164,7 +165,7 @@ public class StationDetailController {
      * @param stationId 目标站点键（档案 id 或站点编号 iofhpi），必填
      * @param keyword   设备名称/编号模糊关键词，可选（空为全部）
      */
-    @RequireAdmin
+    @RequirePerm("station:bind")
     @GetMapping("/device/bindable")
     public Page<DeviceVO.BindCandidate> bindableDevices(
             @RequestParam String stationId,
@@ -177,7 +178,7 @@ public class StationDetailController {
     /**
      * 设备换绑（管理员）：把设备转移绑定至本站（设备表 site 单列赋值，条件更新防并发）。
      * <p>业务口径（业主确认）：只有绑定/换绑；换绑由前端弹窗二次确认并提醒
-     * 「从原站移出、归属更新为本站」。非管理员返回 403（拦截器 @RequireAdmin 校验）。
+     * 「从原站移出、归属更新为本站」。非管理员返回 403（拦截器 @RequirePerm("station:bind") 校验）。
      * <p>换绑约束（2026-09-28 业主口径）：仅纯视频设备（#5#）可换绑；遥测设备（水位/雨量/
      * 流量/闸孔/墒情/水质及 type 缺失设备）采集数据按报文 STCD 入库，换绑不改变数据归属
      * 且造成台账/统计不一致，一律拒绝（400）。
@@ -185,7 +186,7 @@ public class StationDetailController {
      * @param stationId 目标站点键（档案 id 或站点编号 iofhpi），必填
      * @param deviceId  设备主键 id，必填
      */
-    @RequireAdmin
+    @RequirePerm("station:bind")
     @PostMapping("/device/bind")
     public DeviceVO.BindResult bindDevice(@RequestParam String stationId, @RequestParam String deviceId) {
         return stationDetailService.bindDevice(stationId, deviceId);

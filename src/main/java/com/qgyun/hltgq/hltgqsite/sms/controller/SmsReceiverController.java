@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.sms.controller;
 
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.model.util.DownloadHeaderUtils;
 import com.qgyun.hltgq.hltgqsite.sms.service.SmsReceiverService;
 import com.qgyun.hltgq.hltgqsite.sms.vo.SmsReceiverSaveVO;
@@ -28,7 +29,7 @@ import java.util.Map;
  * <p>发送取人口径见 {@link SmsReceiverService#resolvePhones}：完全以接收人表为准，
  * 表未建/为空时该类短信不发送（不读取任何配置清单）。
  */
-@RequireAdmin
+@RequirePerm("msg:rule-edit")
 @RestController
 @RequestMapping("/sms/receiver")
 public class SmsReceiverController {

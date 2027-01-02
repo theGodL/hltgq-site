@@ -1,7 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.service.RainAdjustService;
 import com.qgyun.hltgq.hltgqsite.vo.RainAdjustSaveVO;
 import com.qgyun.hltgq.hltgqsite.vo.RainAdjustVO;
@@ -26,7 +26,6 @@ import java.util.Map;
  * 自动生效，无需重启 mq。操作先例：设备侧复位/再次调整前，先在此停用或更新补偿值，
  * 避免过渡窗口错补（方案 §6.8/§6.9）。
  */
-@RequireAdmin
 @RestController
 @RequestMapping("/rain-adjust")
 public class RainAdjustController {
@@ -64,18 +63,21 @@ public class RainAdjustController {
     }
 
     /** 新增配置（site/device/offsetValue 必填；device 全局唯一；stcd 由档案自动填充） */
+    @RequirePerm("rain:adjust")
     @PostMapping
     public RainAdjustVO create(@RequestBody RainAdjustSaveVO body) {
         return rainAdjustService.create(body);
     }
 
     /** 编辑配置（仅 offsetValue/enabled/remark 生效；site/device 锁定不可改） */
+    @RequirePerm("rain:adjust")
     @PutMapping("/{id}")
     public RainAdjustVO update(@PathVariable String id, @RequestBody RainAdjustSaveVO body) {
         return rainAdjustService.update(id, body);
     }
 
     /** 删除配置（停用优先；删除出厂默认站配置将触发 mq 预置自检 WARN，前端确认已提示） */
+    @RequirePerm("rain:delete")
     @DeleteMapping("/{id}")
     public boolean delete(@PathVariable String id) {
         rainAdjustService.delete(id);

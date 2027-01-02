@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.h5.controller;
 
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.h5.service.MessageRuleService;
 import com.qgyun.hltgq.hltgqsite.h5.vo.MessageRuleMetaVO;
 import com.qgyun.hltgq.hltgqsite.h5.vo.MessageRuleSaveVO;
@@ -24,7 +25,7 @@ import java.util.Map;
  * <p>规则语义：前三类（告警/举报投诉/意见征集）命中规则即可见；值班/模型为附加接收人；
  * 站点范围（site_id）仅告警可用（空=不限站点）。H5 端接口契约不变（/h5/message/*）。
  */
-@RequireAdmin
+@RequirePerm("msg:rule-edit")
 @RestController
 @RequestMapping("/message-rule")
 public class MessageRuleController {

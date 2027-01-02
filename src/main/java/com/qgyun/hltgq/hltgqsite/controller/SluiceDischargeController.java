@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.controller;
 
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.entity.SluiceDischarge;
 import com.qgyun.hltgq.hltgqsite.mapper.SluiceDischargeMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +18,7 @@ import java.util.UUID;
 /**
  * 闸站流量计算参数接口（t_auto_hltgq_water_sluice_discharge）
  * <p>每次修改新增一条数据（version 递增），回显与使用始终取该站点最新一条。
- * <p>写保护：新增/修改仅系统管理员可操作（@RequireAdmin，拦截器校验角色），
+ * <p>写保护：新增/修改仅系统管理员可操作（@RequirePerm("gate:param-edit")，拦截器校验角色），
  * 非管理员返回 403；查询不限权限。
  */
 @RestController
@@ -45,7 +46,7 @@ public class SluiceDischargeController {
      * @param req 请求体：site + 4 个流量系数 + 孔宽 + 孔高 + 闸底高程
      * @return 保存后的完整记录（含新 version）
      */
-    @RequireAdmin
+    @RequirePerm("gate:param-edit")
     @PostMapping
     public SluiceDischarge save(@RequestBody SluiceDischarge req) {
         if (req == null || req.getSite() == null || req.getSite().trim().isEmpty()) {

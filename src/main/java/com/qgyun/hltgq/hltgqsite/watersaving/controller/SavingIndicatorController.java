@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.watersaving.controller;
 
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.watersaving.SavingSupport;
 import com.qgyun.hltgq.hltgqsite.watersaving.service.SavingIndicatorService;
 import com.qgyun.hltgq.hltgqsite.watersaving.vo.SavingIndicatorSaveVO;
@@ -24,7 +25,7 @@ import java.util.Map;
  * 节水指标体系（节水管理页面二：指标维护 / 启停 / 删除）。
  * <p>计算方式固定三种（节水量 / 节水率 / 目标完成率，方法驱动服务端计算）；名称全局唯一（含停用）；
  * 已关联方案的指标计算方式锁定、不可删除（可停用）；目标值变更、启停变更联动方案留痕。
- * <p>权限：查询所有登录用户可用；写操作仅系统管理员（@RequireAdmin，拦截器校验）。
+ * <p>权限：查询所有登录用户可用；写操作仅系统管理员（@RequirePerm("wsaving:edit")，拦截器校验）。
  */
 @RestController
 @RequestMapping("/water-saving/indicators")
@@ -48,7 +49,7 @@ public class SavingIndicatorController {
     }
 
     /** 新增（名称全局唯一含停用；计算方式三选一；目标值选填） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @PostMapping("/create")
     public SavingIndicatorVO create(@RequestBody SavingIndicatorSaveVO body) {
         log.info("收到节水指标新增请求：name={}，method={}",
@@ -58,7 +59,7 @@ public class SavingIndicatorController {
     }
 
     /** 编辑（已关联方案的指标计算方式锁定；目标值变更联动留痕） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @PutMapping("/update")
     public SavingIndicatorVO update(@RequestParam String id, @RequestBody SavingIndicatorSaveVO body) {
         log.info("收到节水指标编辑请求：id={}，name={}", id, body == null ? null : body.getName());
@@ -66,7 +67,7 @@ public class SavingIndicatorController {
     }
 
     /** 启停切换（停用后新方案不可勾选，既有关联保留） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @PostMapping("/toggle")
     public SavingIndicatorVO toggle(@RequestParam String id) {
         log.info("收到节水指标启停请求：id={}", id);
@@ -74,7 +75,7 @@ public class SavingIndicatorController {
     }
 
     /** 删除（被方案关联禁止；建议改为停用） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @DeleteMapping("/delete")
     public Map<String, Object> delete(@RequestParam String id) {
         log.info("收到节水指标删除请求：id={}", id);

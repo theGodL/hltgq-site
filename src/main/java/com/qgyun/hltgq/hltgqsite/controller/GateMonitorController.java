@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.auth.DataScopeService;
 import com.qgyun.hltgq.hltgqsite.entity.GateMonitor;
 import com.qgyun.hltgq.hltgqsite.mapper.GateMonitorMapper;
@@ -237,6 +238,7 @@ public class GateMonitorController {
      * @param stcds 待召测站码列表（JSON 数组，null/空 = 四站全部；重试仅传上次失败的站）
      * @return success=true + msg（指令已下发）
      */
+    @RequirePerm("gate:control")
     @PostMapping("/recall")
     public Map<String, Object> recall(@RequestBody(required = false) List<String> stcds) {
         dataScopeService.assertNotMthScoped("无权操作花凉亭闸站召测");
@@ -264,6 +266,7 @@ public class GateMonitorController {
      *
      * @return success + results（每站 stcd/siteName/code/msg）
      */
+    @RequirePerm("gate:control")
     @PostMapping("/recall-confirm")
     public Map<String, Object> recallConfirm() {
         dataScopeService.assertNotMthScoped("无权操作花凉亭闸站召测");

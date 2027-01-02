@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.watersaving.controller;
 
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.watersaving.SavingSupport;
 import com.qgyun.hltgq.hltgqsite.watersaving.service.SavingSchemeService;
 import com.qgyun.hltgq.hltgqsite.watersaving.vo.SavingSchemeSaveVO;
@@ -30,7 +31,7 @@ import java.util.Map;
  * 节水方案和措施（节水管理页面一：列表 / 新增 / 编辑 / 核验 / 刷新对比依据 / 附件 / 导出 / 生成文档）。
  * <p>达标链与核验作废（方案A）均为服务端派生计算，前端只展示。
  * <p>权限：查询所有登录用户可用；写操作（新增/编辑/核验/刷新依据/删除/附件）仅系统管理员
- * （@RequireAdmin，拦截器校验，非管理员 403）。
+ * （@RequirePerm("wsaving:edit")，拦截器校验，非管理员 403）。
  */
 @RestController
 @RequestMapping("/water-saving/schemes")
@@ -63,7 +64,7 @@ public class SavingSchemeController {
     }
 
     /** 新增（名称年度内唯一；目标 0 < 目标 ≤ 潜力；指标 ≥1 且启用） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @PostMapping("/create")
     public SavingSchemeVO create(@RequestBody SavingSchemeSaveVO body) {
         log.info("收到节水方案新增请求：name={}，evidenceId={}",
@@ -73,7 +74,7 @@ public class SavingSchemeController {
     }
 
     /** 编辑（换依据 → baseline 更新 + 曾核验作废；已核验方案状态提交值忽略） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @PutMapping("/update")
     public SavingSchemeVO update(@RequestParam String id, @RequestBody SavingSchemeSaveVO body) {
         log.info("收到节水方案编辑请求：id={}，name={}", id, body == null ? null : body.getName());
@@ -81,7 +82,7 @@ public class SavingSchemeController {
     }
 
     /** 核验（写入实施后水量等核验数据；对比条件确认 → 已完成，未确认 → 待复核） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @PostMapping("/verify")
     public SavingSchemeVO verify(@RequestBody SavingVerifyVO body) {
         log.info("收到节水方案核验请求：id={}", body == null ? null : body.getId());
@@ -89,7 +90,7 @@ public class SavingSchemeController {
     }
 
     /** 刷新对比依据（baseline 拉齐为当前记录实际值；曾核验同时作废） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @PostMapping("/refresh-basis")
     public SavingSchemeVO refreshBasis(@RequestParam String id) {
         log.info("收到刷新对比依据请求：id={}", id);
@@ -97,7 +98,7 @@ public class SavingSchemeController {
     }
 
     /** 删除（附件文件提交后清理） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @DeleteMapping("/delete")
     public Map<String, Object> delete(@RequestParam String id) {
         log.info("收到节水方案删除请求：id={}", id);
@@ -116,7 +117,7 @@ public class SavingSchemeController {
      *
      * @return 方案详情（含附件名）
      */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @PostMapping("/attachment/upload")
     public SavingSchemeVO uploadAttachment(@RequestParam String id, @RequestParam("file") MultipartFile file) {
         log.info("收到节水方案附件上传请求：id={}，file={}（{} 字节）", id,
@@ -136,7 +137,7 @@ public class SavingSchemeController {
     }
 
     /** 附件移除（清空列 + 物理删文件） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @PostMapping("/attachment/remove")
     public SavingSchemeVO removeAttachment(@RequestParam String id) {
         log.info("收到节水方案附件移除请求：id={}", id);

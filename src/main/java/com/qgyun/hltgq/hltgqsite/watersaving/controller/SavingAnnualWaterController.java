@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.watersaving.controller;
 
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.watersaving.SavingSupport;
 import com.qgyun.hltgq.hltgqsite.watersaving.service.SavingAnnualWaterService;
 import com.qgyun.hltgq.hltgqsite.watersaving.vo.SavingAnnualSaveVO;
@@ -24,7 +25,7 @@ import java.util.Map;
  * 年度水量设置（节水管理：年度水量记录维护）。
  * <p>潜力 = 上一年实际 − 上一年计划（万m³，可为负）；潜力年度全表唯一；
  * 计划自动带出取依据年度年度计划（排除已作废）可手工覆盖。被方案引用的记录禁止删除、潜力年度禁止修改。
- * <p>权限：查询所有登录用户可用；新增/编辑/删除仅系统管理员（@RequireAdmin，拦截器校验）。
+ * <p>权限：查询所有登录用户可用；新增/编辑/删除仅系统管理员（@RequirePerm("wsaving:edit")，拦截器校验）。
  */
 @RestController
 @RequestMapping("/water-saving/annual-water")
@@ -58,7 +59,7 @@ public class SavingAnnualWaterController {
     }
 
     /** 保存（有 id 更新 / 无 id 新增；水量变化联动作废引用方案核验） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @PostMapping("/save")
     public SavingAnnualVO save(@RequestBody SavingAnnualSaveVO body) {
         log.info("收到年度水量保存请求：id={}，potentialYear={}",
@@ -68,7 +69,7 @@ public class SavingAnnualWaterController {
     }
 
     /** 删除（被方案引用禁止） */
-    @RequireAdmin
+    @RequirePerm("wsaving:edit")
     @DeleteMapping("/delete")
     public Map<String, Object> delete(@RequestParam String id) {
         log.info("收到年度水量删除请求：id={}", id);

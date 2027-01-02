@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.controller;
 
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.service.StationSortService;
 import com.qgyun.hltgq.hltgqsite.vo.StationSortSaveVO;
 import com.qgyun.hltgq.hltgqsite.vo.StationSortVO;
@@ -52,7 +53,7 @@ public class StationSortController {
      *
      * @return success + count（落库站点数）
      */
-    @RequireAdmin
+    @RequirePerm("site:sort-edit")
     @PostMapping
     public Map<String, Object> save(@RequestBody StationSortSaveVO body) {
         log.info("收到站点排序保存请求：type={}，scope={}，提交站点数={}",

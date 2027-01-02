@@ -1,6 +1,7 @@
 package com.qgyun.hltgq.hltgqsite.controller;
 
 import com.qgyun.hltgq.hltgqsite.auth.RequireAdmin;
+import com.qgyun.hltgq.hltgqsite.auth.RequirePerm;
 import com.qgyun.hltgq.hltgqsite.service.CanalService;
 import com.qgyun.hltgq.hltgqsite.vo.CanalSortGroupVO;
 import com.qgyun.hltgq.hltgqsite.vo.CanalSortSaveVO;
@@ -46,7 +47,7 @@ public class CanalController {
      *
      * @return success + count（改写的记录数）
      */
-    @RequireAdmin
+    @RequirePerm("canal:sort-edit")
     @PostMapping("/sort")
     public Map<String, Object> save(@RequestBody CanalSortSaveVO body) {
         List<CanalSortGroupVO> groups = body == null ? null : body.getGroups();
